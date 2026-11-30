@@ -106,6 +106,42 @@
   .sync-dot.offline { background: #ef4444; }
   .sync-dot.loading { background: #f59e0b; }
 
+  /* Auto-Save Status Badge */
+  .auto-save-badge {
+    font-size: 11.5px;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: #334155;
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.2s ease;
+    font-family: Arial, sans-serif;
+    white-space: nowrap;
+  }
+  .auto-save-badge.idle    { background: #334155; }
+  .auto-save-badge.pending { background: #b45309; }
+  .auto-save-badge.saving  { background: #1d4ed8; }
+  .auto-save-badge.saved   { background: #15803d; }
+  .auto-save-badge.error   { background: #b91c1c; }
+
+  .auto-save-pulse {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #94a3b8;
+  }
+  .auto-save-badge.pending .auto-save-pulse,
+  .auto-save-badge.saving  .auto-save-pulse {
+    background: #fde68a;
+    animation: autoSavePulse 0.9s infinite;
+  }
+  .auto-save-badge.saved   .auto-save-pulse { background: #86efac; }
+  .auto-save-badge.error   .auto-save-pulse { background: #fca5a5; }
+  @keyframes autoSavePulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.35; }
+  }
+
   .toolbar {
     padding: 10px 16px;
     display: flex;
@@ -528,9 +564,15 @@
         <button class="tab-btn" onclick="switchTab('mpo', this)">👥 MPO MANAGEMENT</button>
         <button class="tab-btn" onclick="switchTab('history', this)">📅 DAY-WISE SAVED REPORTS</button>
       </div>
-      <div class="sync-badge">
-        <span id="syncDot" class="sync-dot loading"></span>
-        <span id="syncStatusText">CONNECTING FIREBASE...</span>
+      <div style="display: flex; gap: 6px; align-items: center; flex-wrap: nowrap;">
+        <div class="sync-badge">
+          <span id="syncDot" class="sync-dot loading"></span>
+          <span id="syncStatusText">CONNECTING FIREBASE...</span>
+        </div>
+        <div id="autoSaveBadge" class="auto-save-badge idle" title="INPUT KORAR SATHE SATHE FIREBASE-E AUTO SAVE HOBE (1.2s DEBOUNCE)">
+          <span class="auto-save-pulse"></span>
+          <span id="autoSaveText">AUTO-SAVE: IDLE</span>
+        </div>
       </div>
     </div>
 
@@ -730,6 +772,97 @@
   }
 
   // ==========================================
+  // 2B. AUTO-SAVE: INPUT KORAR SATHE SATHE FIREBASE-E SAVE (DEBOUNCED)
+  // ==========================================
+  const AUTO_SAVE_DELAY_MS = 1200;
+  let autoSaveTimer = null;
+  let isAutoSaveSuppressed = false;
+
+  function setAutoSaveStatus(state, text) {
+    const badge = document.getElementById('autoSaveBadge');
+    const txt   = document.getElementById('autoSaveText');
+    if (!badge || !txt) return;
+    badge.classList.remove('idle', 'pending', 'saving', 'saved', 'error');
+    badge.classList.add(state);
+    txt.textContent = text;
+  }
+
+  function scheduleAutoSave(delayMs = AUTO_SAVE_DELAY_MS) {
+    if (isAutoSaveSuppressed) return;
+    const isoDate = document.getElementById('reportDatePicker')?.value;
+    if (!isoDate) {
+      setAutoSaveStatus('error', 'AUTO-SAVE: SELECT DATE');
+      return;
+    }
+    clearTimeout(autoSaveTimer);
+    setAutoSaveStatus('pending', 'AUTO-SAVE: WAITING...');
+    autoSaveTimer = setTimeout(() => {
+      autoSaveTimer = null;
+      performAutoSave();
+    }, delayMs);
+  }
+
+  function performAutoSave() {
+    if (isAutoSaveSuppressed) return;
+    const isoDate = document.getElementById('reportDatePicker')?.value;
+    if (!isoDate) {
+      setAutoSaveStatus('error', 'AUTO-SAVE: NO DATE');
+      return;
+    }
+
+    calculateTotals();
+    const state = captureCurrentFormState();
+
+    const payload = {
+      isoDate,
+      displayDate: formatDisplayDate(isoDate),
+      totalRows: state.totalRows,
+      openingBalance: state.openingBalance,
+      openingRemark: state.openingRemark,
+      collections: state.collections,
+      costings: state.costings,
+      summary: {
+        totalCollectionBF: document.getElementById('totalCollectionSummary').textContent,
+        totalCosting: document.getElementById('totalCostingSummary').textContent,
+        closingBalance: document.getElementById('closingBalance').textContent
+      },
+      updatedAt: Date.now(),
+      autoSaved: true
+    };
+
+    setAutoSaveStatus('saving', 'AUTO-SAVE: SAVING...');
+
+    db.ref(`${BASE_PATH}/reports/${isoDate}`).set(payload)
+      .then(() => {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const ss = String(now.getSeconds()).padStart(2, '0');
+        setAutoSaveStatus('saved', `AUTO-SAVED ${hh}:${mm}:${ss}`);
+      })
+      .catch(err => {
+        setAutoSaveStatus('error', 'AUTO-SAVE: ERROR');
+        console.error('AUTO-SAVE ERROR:', err);
+      });
+  }
+
+  function cancelPendingAutoSave() {
+    if (autoSaveTimer) {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+    }
+    setAutoSaveStatus('idle', 'AUTO-SAVE: IDLE');
+  }
+
+  function flushPendingAutoSave() {
+    if (autoSaveTimer) {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+      performAutoSave();
+    }
+  }
+
+  // ==========================================
   // 3. DYNAMIC TABLE BUILDER (22.50PX ROW HEIGHT)
   // ==========================================
   function buildSheetRows(rowCount = 19, preserveValues = false) {
@@ -816,6 +949,8 @@
     showToast(`➕ ROW ${currentTotalRows} ADDED`);
     const nextCodeInput = document.getElementById(`mpoCode_${currentTotalRows}`);
     if (nextCodeInput) nextCodeInput.focus();
+    // Structure changed — schedule an auto-save so the new row count persists
+    scheduleAutoSave();
   }
 
   function removeExtraRow() {
@@ -825,6 +960,8 @@
     }
     buildSheetRows(currentTotalRows - 1, true);
     showToast(`➖ REMOVED ROW ${currentTotalRows + 1}`);
+    // Structure changed — schedule an auto-save so the row removal persists
+    scheduleAutoSave();
   }
 
   // ==========================================
@@ -1268,6 +1405,11 @@
 
   function applyFormState(data) {
     if (!data) return;
+    // Suppress auto-save while programmatically populating the form
+    // (setting .value from JS does not fire 'input' events, but we guard
+    // anyway in case other handlers run during load).
+    const wasSuppressed = isAutoSaveSuppressed;
+    isAutoSaveSuppressed = true;
     if (document.getElementById('openingBalance')) {
       document.getElementById('openingBalance').value = data.openingBalance || '';
     }
@@ -1296,6 +1438,8 @@
         }
       });
     }
+    // Restore prior suppression state (form population done)
+    isAutoSaveSuppressed = wasSuppressed;
   }
 
   // ==========================================
@@ -1328,6 +1472,12 @@
     if (!isoDate) {
       alert('PLEASE SELECT A REPORT DATE FIRST.');
       return;
+    }
+
+    // Cancel any pending auto-save so it does not race with the manual save
+    if (autoSaveTimer) {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
     }
 
     calculateTotals();
@@ -1410,6 +1560,10 @@
   }
 
   function onDateChange() {
+    // Cancel any pending auto-save for the previous date before loading a
+    // different report (otherwise stale form data could be written under
+    // the new date's key).
+    cancelPendingAutoSave();
     const isoDate = document.getElementById('reportDatePicker').value;
     loadReportByDate(isoDate);
   }
@@ -1460,8 +1614,14 @@
 
   function clearSheetOnly() {
     if (!confirm('CLEAR CURRENT SCREEN FIELDS? (SAVED FIREBASE DATA WILL REMAIN SAFE UNTIL OVERWRITTEN)')) return;
+    // Suppress auto-save while clearing, so we do NOT overwrite the saved
+    // Firebase record with blank values.
+    const wasSuppressed = isAutoSaveSuppressed;
+    isAutoSaveSuppressed = true;
     buildSheetRows(MIN_ROWS, false);
     calculateTotals();
+    isAutoSaveSuppressed = wasSuppressed;
+    cancelPendingAutoSave();
   }
 
   // ==========================================
@@ -1494,6 +1654,23 @@
       }
     }
   });
+
+  // ==========================================
+  // 11. AUTO-SAVE HOOK — fires on every keystroke / input change in the sheet
+  //     (Debounced via scheduleAutoSave so we do not hammer Firebase.)
+  // ==========================================
+  document.getElementById('sheetTable').addEventListener('input', function(e) {
+    if (e.target.tagName === 'INPUT' && e.target.id !== 'sheetDateDisplay') {
+      scheduleAutoSave();
+    }
+  });
+  // Also flush a pending auto-save before printing so the printed copy matches
+  // what is currently in Firebase.
+  const _origPrintCollectionSheet = printCollectionSheet;
+  printCollectionSheet = function() {
+    flushPendingAutoSave();
+    setTimeout(() => _origPrintCollectionSheet(), 50);
+  };
 
   window.addEventListener('DOMContentLoaded', () => {
     buildSheetRows(MIN_ROWS, false);
