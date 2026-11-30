@@ -647,14 +647,18 @@
             </div>
         </div>
 
-        <!-- SETTING TAB (Backup / Restore) -->
+        <!-- SETTING TAB (Month-wise Backup / Restore) -->
         <div class="tab-pane fade admin-superadmin-only" id="settingTab" role="tabpanel">
             <div class="card dash-card no-print mb-3">
                 <div class="card-header bg-dark text-white py-2 d-flex justify-content-between align-items-center">
-                    <h6 class="mb-0"><i class="bi bi-gear-fill"></i> Settings &mdash; Data Backup / Restore</h6>
-                    <small class="text-light">Bill Management System only</small>
+                    <h6 class="mb-0"><i class="bi bi-gear-fill"></i> Settings &mdash; Month-wise Backup / Restore</h6>
+                    <small class="text-light">Bill Management System</small>
                 </div>
                 <div class="card-body">
+                    <div class="alert alert-info py-2 small mb-3">
+                        <i class="bi bi-info-circle"></i> <strong>Month-wise backup</strong> &mdash; নির্দিষ্ট মাসের Bills, IOU_List ও TopSheets আলাদা JSON ফাইলে ডাউনলোড হবে, তাই Firebase DB ছোট থাকে। পুরনো মাসের ডেটা ব্যাকআপ করে Firebase console থেকে ম্যানুয়ালি ডিলিট করলে জায়গা ফাঁকা হবে (1GB লিমিট সেভ হবে)। <strong>Users</strong> মাস-ভিত্তিক না তাই সম্পূর্ণ node ব্যাকআপ হবে।
+                    </div>
+
                     <div class="row g-3">
                         <!-- BACKUP -->
                         <div class="col-md-6">
@@ -663,11 +667,20 @@
                                     <h6 class="mb-0"><i class="bi bi-cloud-download"></i> Backup (Export JSON)</h6>
                                 </div>
                                 <div class="card-body">
-                                    <p class="text-muted small mb-2">Select data to include in the backup file:</p>
+                                    <label class="form-label small fw-bold">Select Month to Backup:</label>
+                                    <div class="global-month-bar mb-1" style="background:linear-gradient(135deg,#198754,#157347);flex-wrap:wrap">
+                                        <i class="bi bi-calendar3"></i>
+                                        <span class="month-badge">MONTH</span>
+                                        <input type="month" id="bk_month" class="form-control">
+                                        <button class="btn" type="button" onclick="document.getElementById('bk_month').value=getCurrentMonth()">This Month</button>
+                                        <button class="btn" type="button" onclick="document.getElementById('bk_month').value=''">All Months</button>
+                                    </div>
+                                    <small class="text-muted d-block mt-1 mb-2">"All Months" = পুরো DB ব্যাকআপ (পুরনো ফরম্যাট, ফাইল বড় হবে)। Users সবসময় সম্পূর্ণ node ব্যাকআপ হবে।</small>
+                                    <p class="text-muted small mb-1">Data to include:</p>
                                     <div class="row g-1">
                                         <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="bk_bills" checked><label class="form-check-label small fw-bold" for="bk_bills">Bills</label></div></div>
                                         <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="bk_iou" checked><label class="form-check-label small fw-bold" for="bk_iou">IOU List</label></div></div>
-                                        <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="bk_users" checked><label class="form-check-label small fw-bold" for="bk_users">Users</label></div></div>
+                                        <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="bk_users" checked><label class="form-check-label small fw-bold" for="bk_users">Users <small class="text-muted">(full)</small></label></div></div>
                                         <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="bk_topsheets" checked><label class="form-check-label small fw-bold" for="bk_topsheets">Top Sheets</label></div></div>
                                     </div>
                                     <button class="btn btn-success w-100 mt-3" onclick="backupData()" id="bk_btn">
@@ -685,25 +698,95 @@
                                     <h6 class="mb-0"><i class="bi bi-cloud-upload"></i> Restore (Import JSON)</h6>
                                 </div>
                                 <div class="card-body">
-                                    <label class="form-label small fw-bold">Select backup file:</label>
-                                    <input type="file" class="form-control form-control-sm mb-2" id="restore_file" accept=".json">
-                                    <p class="text-muted small mb-1">Select data to restore:</p>
-                                    <div class="row g-1">
-                                        <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="rs_bills"><label class="form-check-label small fw-bold" for="rs_bills">Bills</label></div></div>
-                                        <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="rs_iou"><label class="form-check-label small fw-bold" for="rs_iou">IOU List</label></div></div>
-                                        <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="rs_users"><label class="form-check-label small fw-bold" for="rs_users">Users</label></div></div>
-                                        <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="rs_topsheets"><label class="form-check-label small fw-bold" for="rs_topsheets">Top Sheets</label></div></div>
+                                    <!-- Step 1: File upload (multiple files supported) -->
+                                    <label class="form-label small fw-bold">Step 1: Select backup file(s)</label>
+                                    <input type="file" class="form-control form-control-sm mb-1" id="restore_file" accept=".json" multiple onchange="scanRestoreFiles()">
+                                    <small class="text-muted d-block mb-2">এক বা একাধিক JSON ফাইল সিলেক্ট করা যাবে — single-month, all-month ও full backup মিশ্রিতও চলবে।</small>
+                                    <div id="restore_scan_result" class="mb-2"></div>
+
+                                    <!-- Step 2: Month selection -->
+                                    <label class="form-label small fw-bold">Step 2: Select month(s) to restore</label>
+                                    <div id="restore_months_list" class="border rounded p-2 mb-2" style="max-height:180px;overflow-y:auto;background:#fff">
+                                        <small class="text-muted">Upload file(s) first to see available months.</small>
                                     </div>
+                                    <div class="d-flex gap-1 mb-2">
+                                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="selectAllRestoreMonths(true)"><i class="bi bi-check2-all"></i> Select All Months</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selectAllRestoreMonths(false)">Deselect All</button>
+                                    </div>
+
+                                    <!-- Step 3: Data types -->
+                                    <label class="form-label small fw-bold">Step 3: Data types to restore</label>
+                                    <div class="row g-1 mb-2">
+                                        <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="rs_bills" checked><label class="form-check-label small fw-bold" for="rs_bills">Bills</label></div></div>
+                                        <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="rs_iou" checked><label class="form-check-label small fw-bold" for="rs_iou">IOU List</label></div></div>
+                                        <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="rs_users"><label class="form-check-label small fw-bold" for="rs_users">Users <small class="text-muted">(full node)</small></label></div></div>
+                                        <div class="col-6"><div class="form-check"><input class="form-check-input" type="checkbox" id="rs_topsheets" checked><label class="form-check-label small fw-bold" for="rs_topsheets">Top Sheets</label></div></div>
+                                    </div>
+
                                     <div class="form-check mt-2">
                                         <input class="form-check-input" type="checkbox" id="rs_replace">
                                         <label class="form-check-label small fw-bold text-danger" for="rs_replace">Replace mode (overwrite existing data)</label>
                                     </div>
-                                    <small class="text-muted d-block mt-1">Uncheck Replace for merge mode (adds new, updates existing, keeps others).</small>
-                                    <button class="btn btn-warning w-100 mt-3" onclick="restoreData()" id="rs_btn">
-                                        <i class="bi bi-upload"></i> Restore Data
+                                    <small class="text-muted d-block mt-1 mb-2">
+                                        <strong>Single month</strong>: চেকলিস্ট থেকে শুধু 1 মাস সিলেক্ট করুন।<br>
+                                        <strong>Multiple months</strong>: একাধিক মাস টিক দিন — সব একসাথে restore হবে।<br>
+                                        <strong>Users</strong>: month নির্বিশেষে পুরো node restore হবে (Replace/Merge)।<br>
+                                        <strong>Replace</strong>: overwrite existing। <strong>Merge</strong>: adds/updates, keeps others।<br>
+                                        অন্য মাসের ডেটা কখনো নষ্ট হবে না — শুধু সিলেক্টেড মাস update হবে।
+                                    </small>
+
+                                    <button class="btn btn-warning w-100 mt-2" onclick="restoreData()" id="rs_btn">
+                                        <i class="bi bi-upload"></i> Restore Selected Month(s)
                                     </button>
                                     <div id="rs_result" class="mt-2"></div>
                                 </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- DELETE (Month-wise) — full-width section -->
+                    <div class="mt-3">
+                        <div class="card border-danger">
+                            <div class="card-header bg-danger text-white py-2 d-flex justify-content-between align-items-center">
+                                <h6 class="mb-0"><i class="bi bi-trash3-fill"></i> Delete (Month-wise) &mdash; Firebase থেকে সরাসরি মুছুন</h6>
+                                <small class="text-light">Irreversible &mdash; backup ছাড়া ব্যবহার করবেন না</small>
+                            </div>
+                            <div class="card-body">
+                                <div class="alert alert-danger py-2 small mb-3">
+                                    <i class="bi bi-exclamation-triangle-fill"></i> <strong>সতর্কতা!</strong> এই ফাংশন Firebase থেকে সরাসরি ডেটা মুছে ফেলবে। মুছে ফেলার পর আর ফিরিয়ে আনা যাবে না। <strong>অবশ্যই আগে Backup করে নিন</strong>, তারপর ডিলিট করুন।
+                                </div>
+
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold">Select Month to Delete:</label>
+                                        <div class="global-month-bar mb-1" style="background:linear-gradient(135deg,#dc3545,#bb2d3b);flex-wrap:wrap">
+                                            <i class="bi bi-calendar3"></i>
+                                            <span class="month-badge">MONTH</span>
+                                            <input type="month" id="del_month" class="form-control">
+                                            <button class="btn" type="button" onclick="document.getElementById('del_month').value=getCurrentMonth()">This Month</button>
+                                        </div>
+                                        <small class="text-muted d-block mt-1">শুধু সিলেক্টেড মাসের ডেটাই মুছবে — অন্য মাস নষ্ট হবে না।</small>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold">Data to delete:</label>
+                                        <div class="row g-1">
+                                            <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" id="del_bills" checked><label class="form-check-label small fw-bold" for="del_bills">Bills</label></div></div>
+                                            <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" id="del_iou" checked><label class="form-check-label small fw-bold" for="del_iou">IOU List</label></div></div>
+                                            <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" id="del_topsheets"><label class="form-check-label small fw-bold" for="del_topsheets">Top Sheets</label></div></div>
+                                        </div>
+                                        <small class="text-muted d-block mt-1"><strong>Users</strong> এখানে নেই — Users মুছতে Firebase console ব্যবহার করুন।</small>
+                                    </div>
+                                </div>
+
+                                <div class="mt-3">
+                                    <label class="form-label small fw-bold text-danger">নিশ্চিত করতে টাইপ করুন: <code>DELETE</code></label>
+                                    <input type="text" class="form-control form-control-sm" id="del_confirm_text" placeholder="DELETE লিখুন..." style="max-width:200px">
+                                </div>
+
+                                <button class="btn btn-danger w-100 mt-3" onclick="deleteMonthData()" id="del_btn">
+                                    <i class="bi bi-trash3"></i> Delete Selected Month Data
+                                </button>
+                                <div id="del_result" class="mt-2"></div>
                             </div>
                         </div>
                     </div>
@@ -712,11 +795,18 @@
                     <div class="mt-3 p-3 bg-light rounded border">
                         <h6 class="text-primary"><i class="bi bi-info-circle"></i> How it works</h6>
                         <ul class="small text-muted mb-0">
-                            <li><strong>Backup</strong> downloads a JSON file with the selected data from Firebase.</li>
-                            <li><strong>Restore (Replace)</strong> overwrites the entire node with backup data.</li>
-                            <li><strong>Restore (Merge)</strong> adds/updates records without deleting others.</li>
-                            <li>Data nodes: <code>Bills</code>, <code>IOU_List</code>, <code>Users</code>, <code>TopSheets</code>.</li>
-                            <li><strong>OnlineUsers</strong> is excluded (it is live presence data, not business data).</li>
+                            <li><strong>Backup (Month-wise)</strong>: মাস সিলেক্ট করলে শুধু সেই মাসের <code>Bills/{year}/{month}</code>, <code>IOU_List/{year}/{month}</code>, <code>TopSheets/{year}/{month}</code> ডাউনলোড হবে। <strong>Users</strong> সবসময় সম্পূর্ণ node ব্যাকআপ হবে।</li>
+                            <li><strong>"All Months"</strong> বাটন চাপলে পুরো নোড ব্যাকআপ হবে (পুরনো ফরম্যাট, ফাইল বড় হবে)।</li>
+                            <li><strong>Restore &mdash; দুটি পদ্ধতি</strong>:
+                                <ul>
+                                    <li><strong>এক মাস</strong>: চেকলিস্ট থেকে শুধু 1 মাস টিক দিন → Restore চাপুন।</li>
+                                    <li><strong>একাধিক মাস</strong>: এক বা একাধিক ফাইল আপলোড করে কয়েকটা মাস টিক দিন → সব একসাথে Restore হবে।</li>
+                                </ul>
+                            </li>
+                            <li><strong>ফাইল আপলোড করলেই অটো-স্ক্যান</strong> হবে — ফাইলে কোন কোন মাসের ডেটা আছে তা চেকলিস্টে দেখাবে (B=Bills, I=IOU, T=TopSheets ব্যাজ সহ)।</li>
+                            <li><strong>Replace mode</strong>: existing ডেটা overwrite হবে। <strong>Merge mode</strong>: adds/updates, keeps others।</li>
+                            <li>Data nodes: <code>Bills</code>, <code>IOU_List</code>, <code>Users</code>, <code>TopSheets</code>। (<code>OnlineUsers</code> excluded &mdash; live presence data।)</li>
+                            <li><strong class="text-danger">DB জায়গা ফাঁকা করতে (নতুন)</strong>: <strong>Delete (Month-wise)</strong> section থেকে নির্দিষ্ট মাসের Bills/IOU/TopSheets ডিলিট করুন। অথবা ব্যাকআপ ডাউনলোড করে Firebase console থেকে ম্যানুয়ালি ডিলিট করুন (যেমন <code>Bills/2026/09</code>)।</li>
                         </ul>
                     </div>
                 </div>
@@ -2784,11 +2874,20 @@ function clearBillForm() {
 }
 function clearLocalDraft(){localStorage.removeItem(AUTO_SAVE_KEY);}
 
-// ========== SETTING: DATA BACKUP / RESTORE ==========
+// ========== SETTING: DATA BACKUP / RESTORE (Month-wise v2.0, Users supported) ==========
 var BACKUP_NODES=['Bills','IOU_List','Users','TopSheets'];
+var MONTH_BASED_NODES=['Bills','IOU_List','TopSheets']; // Users is NOT month-based — always full backup
+
+// Initialize backup month picker to current month (runs after DOM is parsed)
+(function(){
+    var bkMonthEl=document.getElementById('bk_month');
+    if(bkMonthEl) bkMonthEl.value=getCurrentMonth();
+})();
 
 function backupData(){
     var bk_btn=document.getElementById('bk_btn');
+    var bkMonthEl=document.getElementById('bk_month');
+    var bkMonth = bkMonthEl ? (bkMonthEl.value||'') : ''; // 'YYYY-MM' or '' (all months)
     var nodesToBackup=[];
     if(document.getElementById('bk_bills').checked)nodesToBackup.push('Bills');
     if(document.getElementById('bk_iou').checked)nodesToBackup.push('IOU_List');
@@ -2800,37 +2899,66 @@ function backupData(){
         return;
     }
 
+    var isMonthMode = (bkMonth !== '');
+    var yearPart='', monthPart='';
+    if(isMonthMode){
+        var p=bkMonth.split('-');
+        yearPart=p[0]; monthPart=p[1];
+        if(!yearPart || !monthPart){
+            alert('Invalid month. Use YYYY-MM format.');
+            return;
+        }
+    }
+
     bk_btn.disabled=true;
     bk_btn.innerHTML='<span class="spinner-border spinner-border-sm"></span> Backing up...';
     document.getElementById('bk_result').innerHTML='';
 
     var collected={};
     var promises=nodesToBackup.map(function(node){
-        return database.ref(node).once('value').then(function(snap){
-            collected[node]=snap.val();
-        });
+        // Users node is ALWAYS backed up as full (not month-scoped)
+        var nodeIsMonthBased = (MONTH_BASED_NODES.indexOf(node) !== -1);
+        if(isMonthMode && nodeIsMonthBased){
+            // Read only {node}/{year}/{month} — small payload
+            return database.ref(node+'/'+yearPart+'/'+monthPart).once('value').then(function(snap){
+                collected[node]=snap.val(); // could be null if no data for that month
+            });
+        } else {
+            // All-months mode OR Users node — read entire node
+            return database.ref(node).once('value').then(function(snap){
+                collected[node]=snap.val();
+            });
+        }
     });
 
     Promise.all(promises).then(function(){
-        var backupObj={
-            _meta:{
-                system:'Bill Management System',
-                depot:'Kushtia',
-                exportedAt:new Date().toISOString(),
-                exportedBy:currentUser?currentUser.name:'unknown',
-                nodes:nodesToBackup,
-                version:'1.0'
-            },
-            data:collected
+        var meta={
+            system:'Bill Management System',
+            depot:'Kushtia',
+            exportedAt:new Date().toISOString(),
+            exportedBy:currentUser?currentUser.name:'unknown',
+            nodes:nodesToBackup,
+            version:'2.0'
         };
+        if(isMonthMode){
+            meta.type='month-wise';
+            meta.month=bkMonth;
+            meta.year=yearPart;
+            meta.monthNum=monthPart;
+        } else {
+            meta.type='full';
+        }
+
+        var backupObj={_meta:meta, data:collected};
         var jsonStr=JSON.stringify(backupObj,null,2);
         var blob=new Blob([jsonStr],{type:'application/json'});
         var url=URL.createObjectURL(blob);
         var a=document.createElement('a');
         a.href=url;
         var d=new Date();
-        var ts=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
-        a.download='bill-mgmt-backup-'+ts+'.json';
+        var ts=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
+        var fileSuffix = isMonthMode ? ('-'+bkMonth) : '-all-months';
+        a.download='bill-mgmt-backup'+fileSuffix+'-'+ts+'.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -2839,16 +2967,99 @@ function backupData(){
         bk_btn.disabled=false;
         bk_btn.innerHTML='<i class="bi bi-download"></i> Download Backup (.json)';
 
-        var totalRecords=0;
-        nodesToBackup.forEach(function(n){
-            if(collected[n] && typeof collected[n]==='object'){
-                totalRecords+=Object.keys(collected[n]).length;
+        // Build per-node summary
+        // For month-based nodes (Bills/IOU_List/TopSheets), count actual leaf records
+        // by recursing into year > month > [DA / reportId] > [billId / iouId].
+        function countLeafRecords(obj, depth, node){
+            // depth 0 = year, 1 = month, 2 = DA/reportId, 3 = bill/iou/sheet id (leaf)
+            if(obj===null || obj===undefined || typeof obj!=='object') return 0;
+            var keys=Object.keys(obj);
+            if(keys.length===0) return 0;
+            var firstKey=keys[0];
+            if(depth===0 && /^\d{2,4}$/.test(firstKey)){
+                // year level → recurse (allow 2 or 4 digit year defensively)
+                return keys.reduce(function(sum,k){ return sum+countLeafRecords(obj[k],1,node); },0);
             }
+            if(depth===1 && /^\d{1,2}$/.test(firstKey)){
+                // month level (1 or 2 digit) → recurse into DA / reportId
+                return keys.reduce(function(sum,k){ return sum+countLeafRecords(obj[k],2,node); },0);
+            }
+            if(depth===2){
+                // TopSheets: { year: { month: { reportId: reportData } } } → reportId = leaf
+                // Bills/IOU: { year: { month: { daName: { recordId: recordData } } } } → recordId = leaf
+                // For TopSheets we treat each key at this level as a leaf (one report).
+                // For Bills/IOU we recurse one more level (DA → records).
+                if(node==='TopSheets'){
+                    return keys.length;
+                }
+                // Bills / IOU_List: each key here is a DA name, recurse into record IDs.
+                return keys.reduce(function(sum,k){
+                    var sub=obj[k];
+                    if(sub && typeof sub==='object' && !Array.isArray(sub)){
+                        return sum+Object.keys(sub).length;
+                    }
+                    return sum+1; // treat as a single leaf if not an object
+                },0);
+            }
+            // depth 3: leaf level — each key is a record
+            return keys.length;
+        }
+
+        var hasAnyData=false;
+        var summaryHtml='';
+        nodesToBackup.forEach(function(n){
+            var v=collected[n];
+            var count=0;
+            if(v && typeof v==='object'){
+                count=Object.keys(v).length;
+                if(count>0) hasAnyData=true;
+            }
+            var nodeIsMonthBased = (MONTH_BASED_NODES.indexOf(n) !== -1);
+            var pathLabel = (isMonthMode && nodeIsMonthBased)
+                ? (n+'/'+yearPart+'/'+monthPart)
+                : n+' (full)';
+            // Compute actual record count for more meaningful summary
+            var recordCount=0;
+            var countLabel='';
+            if(isMonthMode && nodeIsMonthBased){
+                // Month-scoped read: v is the {daName/reportId: {...}} layer for one month
+                if(v && typeof v==='object'){
+                    if(n==='TopSheets'){
+                        // Top-level keys are reportIds → leaves
+                        recordCount=Object.keys(v).length;
+                    } else {
+                        // Bills/IOU: { daName: { recordId: {...} } }
+                        Object.keys(v).forEach(function(daN){
+                            var sub=v[daN];
+                            if(sub && typeof sub==='object'){
+                                recordCount+=Object.keys(sub).length;
+                            }
+                        });
+                    }
+                }
+                var unit = (n==='TopSheets')?'report':(n==='Bills')?'bill':(n==='IOU_List')?'iou':'record';
+                countLabel=recordCount+' '+unit+(recordCount===1?'':'s');
+            } else if(nodeIsMonthBased){
+                // Full read of a month-based node: { year: { month: {...} } }
+                recordCount=countLeafRecords(v,0,n);
+                var unitFull = (n==='TopSheets')?'report':(n==='Bills')?'bill':(n==='IOU_List')?'iou':'record';
+                countLabel=recordCount+' '+unitFull+(recordCount===1?'':'s');
+                // Also show year count
+                countLabel+=' <small class="text-muted">('+count+' year'+(count===1?'':'s')+')</small>';
+            } else {
+                // Users node — top-level keys are user IDs
+                countLabel=count+' user'+(count===1?'':'s');
+            }
+            summaryHtml+='<br>&nbsp;&nbsp;<code>'+pathLabel+'</code> &mdash; '+countLabel;
         });
 
+        var alertClass = hasAnyData ? 'alert-success' : 'alert-warning';
+        var alertIcon = hasAnyData ? 'bi-check-circle' : 'bi-exclamation-triangle';
+        var headerMsg = hasAnyData
+            ? 'Backup downloaded! '+(isMonthMode?('Month: <strong>'+bkMonth+'</strong>'):'<strong>All Months</strong>')
+            : 'Backup downloaded, but selected '+(isMonthMode?('month '+bkMonth):'DB')+' had NO data. File saved (empty node).';
         document.getElementById('bk_result').innerHTML=
-            '<div class="alert alert-success py-2 small mb-0"><i class="bi bi-check-circle"></i> Backup downloaded! '+
-            'Nodes: '+nodesToBackup.join(', ')+' &mdash; '+totalRecords+' top-level records.</div>';
+            '<div class="alert '+alertClass+' py-2 small mb-0"><i class="bi '+alertIcon+'"></i> '+headerMsg+summaryHtml+'</div>';
     }).catch(function(err){
         bk_btn.disabled=false;
         bk_btn.innerHTML='<i class="bi bi-download"></i> Download Backup (.json)';
@@ -2857,14 +3068,240 @@ function backupData(){
     });
 }
 
+// ----- Restore: state + helpers (multi-month / multi-file, Users supported) -----
+// Holds parsed data for each uploaded file
+var restoreFilesData=[];
+
+// Scan uploaded file(s) and build the month checklist (+ Users presence)
+function scanRestoreFiles(){
+    var fileInput=document.getElementById('restore_file');
+    var scanResultEl=document.getElementById('restore_months_list');
+    var scanInfoEl=document.getElementById('restore_scan_result');
+
+    if(!fileInput.files || fileInput.files.length===0){
+        scanResultEl.innerHTML='<small class="text-muted">Upload file(s) first to see available months.</small>';
+        scanInfoEl.innerHTML='';
+        restoreFilesData=[];
+        return;
+    }
+
+    var files=Array.prototype.slice.call(fileInput.files);
+    restoreFilesData=[];
+    var filesParsed=0;
+    scanInfoEl.innerHTML='<div class="alert alert-info py-1 px-2 small mb-0"><span class="spinner-border spinner-border-sm"></span> Scanning '+files.length+' file(s)...</div>';
+
+    files.forEach(function(file){
+        var reader=new FileReader();
+        reader.onload=function(e){
+            try{
+                var parsed=JSON.parse(e.target.result);
+                var dataObj=parsed.data||parsed;
+                var meta=parsed._meta||{};
+                var monthsInThisFile={};
+                var hasUsers=false;
+                var usersCount=0;
+                var fileScanStats=null;
+
+                if(meta.type==='month-wise' && meta.year && meta.monthNum){
+                    // Single-month backup file v2.0 — data is at top-level for each node
+                    var key=meta.year+'-'+meta.monthNum;
+                    monthsInThisFile[key]={
+                        Bills:(dataObj.Bills!==null && dataObj.Bills!==undefined),
+                        IOU_List:(dataObj.IOU_List!==null && dataObj.IOU_List!==undefined),
+                        TopSheets:(dataObj.TopSheets!==null && dataObj.TopSheets!==undefined)
+                    };
+                    hasUsers = (dataObj.Users !== null && dataObj.Users !== undefined);
+                    if(hasUsers && typeof dataObj.Users==='object'){
+                        usersCount=Object.keys(dataObj.Users).length;
+                    }
+                } else {
+                    // Full/all-month backup — scan year/month nesting for month-based nodes
+                    // Also collect per-node stats for debug info
+                    var nodeStats={};
+                    MONTH_BASED_NODES.forEach(function(node){
+                        nodeStats[node]={topKeys:0, years:0, months:0, sample:''};
+                        if(!dataObj[node] || typeof dataObj[node]!=='object') return;
+                        var topKeys=Object.keys(dataObj[node]);
+                        nodeStats[node].topKeys=topKeys.length;
+                        if(topKeys.length>0) nodeStats[node].sample=topKeys[0];
+                        topKeys.forEach(function(year){
+                            // Allow 4-digit year (standard). Also accept 2-digit defensively.
+                            if(!/^\d{2,4}$/.test(year)) return;
+                            // Normalize 2-digit year to 4-digit (assume 20xx)
+                            var normYear = year.length===2 ? '20'+year : year;
+                            var yearData=dataObj[node][year];
+                            if(!yearData || typeof yearData!=='object') return;
+                            nodeStats[node].years++;
+                            Object.keys(yearData).forEach(function(month){
+                                // Allow 1 or 2 digit month (e.g., "9" or "09")
+                                if(!/^\d{1,2}$/.test(month)) return;
+                                // Normalize to 2-digit
+                                var normMonth = month.length===1 ? '0'+month : month;
+                                var k=normYear+'-'+normMonth;
+                                if(!monthsInThisFile[k]) monthsInThisFile[k]={Bills:false,IOU_List:false,TopSheets:false};
+                                monthsInThisFile[k][node]=true;
+                                nodeStats[node].months++;
+                            });
+                        });
+                    });
+                    // Store debug stats on the file object for later display
+                    fileScanStats=nodeStats;
+                    // Users presence + count
+                    hasUsers = (dataObj.Users !== null && dataObj.Users !== undefined && typeof dataObj.Users === 'object');
+                    if(hasUsers){
+                        usersCount=Object.keys(dataObj.Users).length;
+                    }
+                }
+
+                restoreFilesData.push({
+                    fileName:file.name,
+                    parsed:parsed,
+                    dataObj:dataObj,
+                    meta:meta,
+                    monthsFound:monthsInThisFile,
+                    hasUsers:hasUsers,
+                    usersCount:usersCount,
+                    nodeStats:(typeof fileScanStats!=='undefined'?fileScanStats:null)
+                });
+            }catch(ex){
+                restoreFilesData.push({fileName:file.name, error:ex.message});
+            }
+
+            filesParsed++;
+            if(filesParsed===files.length){
+                renderRestoreMonthsList();
+            }
+        };
+        reader.onerror=function(){
+            restoreFilesData.push({fileName:file.name, error:'read error'});
+            filesParsed++;
+            if(filesParsed===files.length) renderRestoreMonthsList();
+        };
+        reader.readAsText(file);
+    });
+}
+
+function renderRestoreMonthsList(){
+    var listEl=document.getElementById('restore_months_list');
+    var infoEl=document.getElementById('restore_scan_result');
+
+    if(restoreFilesData.length===0){
+        listEl.innerHTML='<small class="text-muted">Upload file(s) first to see available months.</small>';
+        infoEl.innerHTML='';
+        return;
+    }
+
+    // Aggregate all months across all files + check if any file has Users
+    var allMonths={}; // 'YYYY-MM' -> {Bills,IOU_List,TopSheets,files:[idx,...]}
+    var usersAvailable=false;
+    var usersTotalCount=0; // Sum of user counts across files that have Users data
+    var errorFiles=[];
+
+    restoreFilesData.forEach(function(f, idx){
+        if(f.error){
+            errorFiles.push(f.fileName+': '+f.error);
+            return;
+        }
+        if(f.hasUsers){
+            usersAvailable=true;
+            usersTotalCount += (f.usersCount||0);
+        }
+        Object.keys(f.monthsFound).forEach(function(key){
+            if(!allMonths[key]) allMonths[key]={Bills:false,IOU_List:false,TopSheets:false,files:[]};
+            ['Bills','IOU_List','TopSheets'].forEach(function(n){
+                if(f.monthsFound[key][n]) allMonths[key][n]=true;
+            });
+            allMonths[key].files.push(idx);
+        });
+    });
+
+    var monthKeys=Object.keys(allMonths).sort();
+    var goodFileCount=restoreFilesData.filter(function(f){return !f.error;}).length;
+
+    var infoHtml='<div class="alert alert-info py-1 px-2 small mb-0"><i class="bi bi-info-circle"></i> '+
+        goodFileCount+' file(s) scanned &mdash; <strong>'+monthKeys.length+' month(s)</strong> available';
+    if(usersAvailable){
+        infoHtml+=', <span class="badge bg-secondary"><i class="bi bi-people-fill"></i> Users data found &mdash; '+usersTotalCount+' user'+(usersTotalCount===1?'':'s')+'</span>';
+    }
+    infoHtml+='.';
+    if(errorFiles.length>0){
+        infoHtml+='<br><span class="text-danger"><i class="bi bi-exclamation-triangle"></i> Errors: '+escHtml(errorFiles.join('; '))+'</span>';
+    }
+    infoHtml+='</div>';
+    infoEl.innerHTML=infoHtml;
+
+    // Build per-node debug summary so the user can see if scan is working
+    var debugLines=[];
+    var anyNodeHasDataButNoMonths=false;
+    restoreFilesData.forEach(function(f){
+        if(f.error || !f.nodeStats) return;
+        MONTH_BASED_NODES.forEach(function(n){
+            var s=f.nodeStats[n];
+            if(!s) return;
+            if(s.topKeys>0 && s.months===0){
+                anyNodeHasDataButNoMonths=true;
+                debugLines.push('<span class="text-warning">'+escHtml(f.fileName)+' &mdash; '+n+': '+s.topKeys+' top key(s), '+s.years+' year(s), <strong class="text-danger">0 months</strong> detected (sample key: <code>'+escHtml(s.sample)+'</code>)</span>');
+            } else if(s.topKeys>0){
+                debugLines.push('<span class="text-muted">'+escHtml(f.fileName)+' &mdash; '+n+': '+s.topKeys+' top key(s), '+s.years+' year(s), '+s.months+' month(s) detected</span>');
+            }
+        });
+    });
+    if(debugLines.length>0){
+        var debugHtml='<div class="alert alert-secondary py-1 px-2 small mt-1 mb-0"><i class="bi bi-bug"></i> <strong>Scan debug:</strong><br>'+debugLines.join('<br>')+'</div>';
+        infoEl.innerHTML+=debugHtml;
+    }
+    if(anyNodeHasDataButNoMonths){
+        infoEl.innerHTML+='<div class="alert alert-warning py-1 px-2 small mt-1 mb-0"><i class="bi bi-exclamation-triangle"></i> কিছু node-এ data আছে কিন্তু কোনো month detect হয়নি। সম্ভবত Firebase structure আলাদা। উপরের debug info দেখুন — sample key টি যদি <code>2026</code> এর মতো 4-digit year না হয়, তাহলে data structure আলাদা।</div>';
+    }
+
+    if(monthKeys.length===0 && !usersAvailable){
+        listEl.innerHTML='<small class="text-danger">No months and no Users data found in uploaded file(s).<br>উপরের Scan debug দেখুন — data থাকলেও structure match না করলে month detect হবে না।</small>';
+        return;
+    }
+
+    var html='';
+    // Months checklist
+    monthKeys.forEach(function(key){
+        var info=allMonths[key];
+        var badges='';
+        if(info.Bills) badges+='<span class="badge bg-primary ms-1" title="Bills">B</span>';
+        if(info.IOU_List) badges+='<span class="badge bg-info text-dark ms-1" title="IOU List">I</span>';
+        if(info.TopSheets) badges+='<span class="badge bg-success ms-1" title="Top Sheets">T</span>';
+        var id='rs_m_'+key.replace(/-/g,'_');
+        html+='<div class="form-check"><input class="form-check-input rs-month-chk" type="checkbox" value="'+escHtml(key)+'" checked id="'+id+'">'+
+              '<label class="form-check-label small" for="'+id+'">'+escHtml(key)+' '+badges+'</label></div>';
+    });
+
+    // Users note (informational — restore is controlled by rs_users checkbox in Step 3)
+    if(usersAvailable){
+        html+='<div class="form-check mt-2 pt-2 border-top"><i class="bi bi-people-fill text-secondary"></i> <small class="text-muted">Users data detected &mdash; <strong>'+usersTotalCount+' user'+(usersTotalCount===1?'':'s')+'</strong> পাওয়া গেছে। restore করতে Step 3-এ "Users" checkbox টিক দিন।</small></div>';
+    }
+
+    if(monthKeys.length===0){
+        html='<small class="text-muted">No month-based data found. Only Users data available — Step 3-এ Users checkbox টিক দিন।</small>'+html;
+    }
+
+    listEl.innerHTML=html;
+}
+
+function selectAllRestoreMonths(state){
+    document.querySelectorAll('.rs-month-chk').forEach(function(c){ c.checked=state; });
+}
+
+// Main restore function — handles single OR multiple months, single OR multiple files, AND Users
 function restoreData(){
     var fileInput=document.getElementById('restore_file');
     var rs_btn=document.getElementById('rs_btn');
 
-    if(!fileInput.files || !fileInput.files[0]){
-        alert('Select a JSON backup file first.');
+    if(restoreFilesData.length===0 || !fileInput.files || !fileInput.files[0]){
+        alert('Select at least one JSON backup file first.');
         return;
     }
+
+    var selectedMonths=[];
+    document.querySelectorAll('.rs-month-chk:checked').forEach(function(c){
+        selectedMonths.push(c.value);
+    });
 
     var nodesToRestore=[];
     if(document.getElementById('rs_bills').checked)nodesToRestore.push('Bills');
@@ -2877,65 +3314,289 @@ function restoreData(){
         return;
     }
 
+    // Check: if user wants month-based nodes but no month selected
+    var monthBasedRequested = nodesToRestore.some(function(n){ return MONTH_BASED_NODES.indexOf(n) !== -1; });
+    if(monthBasedRequested && selectedMonths.length===0){
+        // Allow if only Users is selected (no month needed)
+        var onlyUsers = (nodesToRestore.length === 1 && nodesToRestore[0] === 'Users');
+        if(!onlyUsers){
+            alert('No month selected. Select at least one month for Bills/IOU/TopSheets, or uncheck those data types.');
+            return;
+        }
+    }
+
     var replaceMode=document.getElementById('rs_replace').checked;
     var modeText=replaceMode?'REPLACE (overwrite)':'MERGE (add/update)';
-    if(!confirm('Are you sure you want to restore data?\n\nMode: '+modeText+'\nNodes: '+nodesToRestore.join(', ')+'\n\nThis action cannot be undone.')){
-        return;
+
+    var confirmParts=[];
+    if(selectedMonths.length>0){
+        confirmParts.push('Months ('+selectedMonths.length+'): '+selectedMonths.join(', '));
     }
+    if(nodesToRestore.indexOf('Users') !== -1){
+        confirmParts.push('Users: full node '+(replaceMode?'(REPLACE)':'(MERGE)'));
+        // Remove Users from the month-based list for the message
+        var otherNodes = nodesToRestore.filter(function(n){ return n !== 'Users'; });
+        if(otherNodes.length>0 && selectedMonths.length>0){
+            confirmParts.push('Month-based nodes: '+otherNodes.join(', '));
+        }
+    } else if(monthBasedRequested && selectedMonths.length>0){
+        confirmParts.push('Nodes: '+nodesToRestore.join(', '));
+    }
+    confirmParts.push('Mode: '+modeText);
+    confirmParts.push('\nThis action cannot be undone.');
+
+    if(!confirm('Restore data?\n\n'+confirmParts.join('\n'))) return;
 
     rs_btn.disabled=true;
     rs_btn.innerHTML='<span class="spinner-border spinner-border-sm"></span> Restoring...';
-    document.getElementById('rs_result').innerHTML='<div class="alert alert-info py-2 small mb-0"><span class="spinner-border spinner-border-sm"></span> Reading file and restoring data...</div>';
+    var progressMsg = selectedMonths.length>0
+        ? 'Restoring '+selectedMonths.length+' month(s)'
+        : 'Restoring Users only';
+    if(nodesToRestore.indexOf('Users') !== -1 && selectedMonths.length>0){
+        progressMsg += ' + Users';
+    }
+    document.getElementById('rs_result').innerHTML=
+        '<div class="alert alert-info py-2 small mb-0"><span class="spinner-border spinner-border-sm"></span> '+progressMsg+'...</div>';
 
-    var reader=new FileReader();
-    reader.onload=function(e){
-        try{
-            var parsed=JSON.parse(e.target.result);
-            var dataObj=parsed.data||parsed;
+    var promises=[];
+    var summary=[];
 
-            var promises=[];
-            var summary=[];
+    // ---- Restore month-based nodes (Bills, IOU_List, TopSheets) for each selected month ----
+    selectedMonths.forEach(function(monthKey){
+        var parts=monthKey.split('-');
+        var year=parts[0], month=parts[1];
 
-            nodesToRestore.forEach(function(node){
-                if(!dataObj[node]){
-                    summary.push(node+': (not in backup file, skipped)');
+        // Find first file that contains this month's data
+        var fileWithMonth=null;
+        for(var i=0;i<restoreFilesData.length;i++){
+            var f=restoreFilesData[i];
+            if(f.error) continue;
+            if(f.monthsFound[monthKey]){ fileWithMonth=f; break; }
+        }
+
+        if(!fileWithMonth){
+            summary.push(escHtml(monthKey)+': no file contains this month, skipped');
+            return;
+        }
+
+        var dataObj=fileWithMonth.dataObj;
+        var meta=fileWithMonth.meta;
+        var isMonthFile=(meta.type==='month-wise' && meta.year && meta.monthNum);
+
+        // For each month-based node requested
+        MONTH_BASED_NODES.forEach(function(node){
+            if(nodesToRestore.indexOf(node) === -1) return;
+
+            var nodeData;
+
+            if(isMonthFile){
+                // Single-month file — data is at top-level for this node
+                if(monthKey !== meta.year+'-'+meta.monthNum) return; // safety
+                if(!dataObj.hasOwnProperty(node)){
+                    summary.push(escHtml(node)+'/'+escHtml(year)+'/'+escHtml(month)+': not in file, skipped');
+                    return;
+                }
+                nodeData=dataObj[node];
+            } else {
+                // Full backup file — extract this specific month's branch.
+                // The month key in the checklist is normalized to 2-digit (e.g., "09"),
+                // but the actual key in the file might be 1-digit (e.g., "9"). Try both.
+                var nodeRoot = dataObj[node];
+                var yearBranch = nodeRoot && nodeRoot[year];
+                var monthBranch = null;
+                if(yearBranch && typeof yearBranch === 'object'){
+                    // Try 2-digit first (normalized), then 1-digit
+                    monthBranch = yearBranch[month] || yearBranch[String(parseInt(month,10))];
+                }
+                if(monthBranch){
+                    nodeData = monthBranch;
+                } else {
+                    summary.push(escHtml(node)+'/'+escHtml(year)+'/'+escHtml(month)+': not in file, skipped');
+                    return;
+                }
+            }
+
+            // IIFE to capture loop variables safely
+            (function(n, y, m, data){
+                var path=n+'/'+y+'/'+m;
+                if(data===null || data===undefined){
+                    if(replaceMode){
+                        promises.push(
+                            database.ref(path).set(null).then(function(){
+                                summary.push(escHtml(n)+'/'+escHtml(y)+'/'+escHtml(m)+': replaced (cleared)');
+                            })
+                        );
+                    } else {
+                        summary.push(escHtml(n)+'/'+escHtml(y)+'/'+escHtml(m)+': empty in file, skipped (merge)');
+                    }
                     return;
                 }
                 if(replaceMode){
                     promises.push(
-                        database.ref(node).set(dataObj[node]).then(function(){
-                            summary.push(node+': replaced');
+                        database.ref(path).set(data).then(function(){
+                            summary.push(escHtml(n)+'/'+escHtml(y)+'/'+escHtml(m)+': replaced');
                         })
                     );
-                }else{
+                } else {
                     promises.push(
-                        database.ref(node).update(dataObj[node]).then(function(){
-                            summary.push(node+': merged');
+                        database.ref(path).update(data).then(function(){
+                            summary.push(escHtml(n)+'/'+escHtml(y)+'/'+escHtml(m)+': merged');
                         })
                     );
                 }
-            });
+            })(node, year, month, nodeData);
+        });
+    });
 
-            Promise.all(promises).then(function(){
-                rs_btn.disabled=false;
-                rs_btn.innerHTML='<i class="bi bi-upload"></i> Restore Data';
-                document.getElementById('rs_result').innerHTML=
-                    '<div class="alert alert-success py-2 small mb-0"><i class="bi bi-check-circle"></i> Restore complete!<br>'+summary.join('<br>')+'<br><strong>Reloading page in 2 seconds...</strong></div>';
-                setTimeout(function(){location.reload();},2000);
-            }).catch(function(err){
-                rs_btn.disabled=false;
-                rs_btn.innerHTML='<i class="bi bi-upload"></i> Restore Data';
-                document.getElementById('rs_result').innerHTML=
-                    '<div class="alert alert-danger py-2 small mb-0"><i class="bi bi-exclamation-triangle"></i> Restore error: '+escHtml(err.message)+'</div>';
-            });
-        }catch(ex){
-            rs_btn.disabled=false;
-            rs_btn.innerHTML='<i class="bi bi-upload"></i> Restore Data';
-            document.getElementById('rs_result').innerHTML=
-                '<div class="alert alert-danger py-2 small mb-0"><i class="bi bi-exclamation-triangle"></i> Invalid JSON file: '+escHtml(ex.message)+'</div>';
+    // ---- Restore Users node (full, regardless of month) ----
+    if(nodesToRestore.indexOf('Users') !== -1){
+        // Find first file that has Users data
+        var fileWithUsers=null;
+        for(var j=0;j<restoreFilesData.length;j++){
+            var ff=restoreFilesData[j];
+            if(ff.error) continue;
+            if(ff.hasUsers){ fileWithUsers=ff; break; }
         }
-    };
-    reader.readAsText(fileInput.files[0]);
+
+        if(!fileWithUsers){
+            summary.push('Users: no file contains Users data, skipped');
+        } else {
+            var usersData = fileWithUsers.dataObj.Users;
+            if(replaceMode){
+                promises.push(
+                    database.ref('Users').set(usersData).then(function(){
+                        summary.push('Users: replaced (full node)');
+                    })
+                );
+            } else {
+                promises.push(
+                    database.ref('Users').update(usersData).then(function(){
+                        summary.push('Users: merged (full node)');
+                    })
+                );
+            }
+        }
+    }
+
+    Promise.all(promises).then(function(){
+        rs_btn.disabled=false;
+        rs_btn.innerHTML='<i class="bi bi-upload"></i> Restore Selected Month(s)';
+        var summaryMsg = '';
+        if(selectedMonths.length>0) summaryMsg += '<strong>'+selectedMonths.length+' month(s)</strong> ';
+        if(nodesToRestore.indexOf('Users') !== -1) summaryMsg += (selectedMonths.length>0?'+ ':'')+'<strong>Users node</strong> ';
+        summaryMsg += '('+(replaceMode?'Replace':'Merge')+' mode).';
+        document.getElementById('rs_result').innerHTML=
+            '<div class="alert alert-success py-2 small mb-0"><i class="bi bi-check-circle"></i> Restore complete!<br>'+
+            summaryMsg+'<br>'+
+            summary.join('<br>')+
+            '<br><strong>Reloading page in 2 seconds...</strong></div>';
+        setTimeout(function(){location.reload();},2000);
+    }).catch(function(err){
+        rs_btn.disabled=false;
+        rs_btn.innerHTML='<i class="bi bi-upload"></i> Restore Selected Month(s)';
+        document.getElementById('rs_result').innerHTML=
+            '<div class="alert alert-danger py-2 small mb-0"><i class="bi bi-exclamation-triangle"></i> Restore error: '+escHtml(err.message)+'</div>';
+    });
+}
+
+// ========== SETTING: DELETE (Month-wise) ==========
+// Deletes a specific month's data directly from Firebase.
+// Safety: requires user to type "DELETE" to confirm.
+
+function deleteMonthData(){
+    var del_btn=document.getElementById('del_btn');
+    var delMonthEl=document.getElementById('del_month');
+    var delMonth = delMonthEl ? (delMonthEl.value||'') : '';
+
+    if(!delMonth){
+        alert('Select a month to delete first.');
+        return;
+    }
+
+    var nodesToDelete=[];
+    if(document.getElementById('del_bills').checked)nodesToDelete.push('Bills');
+    if(document.getElementById('del_iou').checked)nodesToDelete.push('IOU_List');
+    if(document.getElementById('del_topsheets').checked)nodesToDelete.push('TopSheets');
+
+    if(nodesToDelete.length===0){
+        alert('Select at least one data type to delete.');
+        return;
+    }
+
+    var confirmText=document.getElementById('del_confirm_text').value.trim();
+    if(confirmText!=='DELETE'){
+        alert('নিশ্চিত করতে "DELETE" শব্দটি ঠিকমতো টাইপ করুন।');
+        document.getElementById('del_confirm_text').focus();
+        return;
+    }
+
+    var p=delMonth.split('-');
+    var year=p[0], month=p[1];
+    if(!year || !month){
+        alert('Invalid month format.');
+        return;
+    }
+
+    var confirmMsg='⚠️ WARNING ⚠️\n\n';
+    confirmMsg+='আপনি নিচের ডেটা স্থায়ীভাবে মুছে ফেলতে চলেছেন:\n\n';
+    nodesToDelete.forEach(function(n){
+        confirmMsg+='  • '+n+'/'+year+'/'+month+'\n';
+    });
+    confirmMsg+='\nএই ডেটা মুছে যাওয়ার পর আর ফিরিয়ে আনা যাবে না।';
+    confirmMsg+='\n\nআগে কি ব্যাকআপ নিয়েছেন?\n\nOK চাপলে ডিলিট হবে।';
+
+    if(!confirm(confirmMsg)) return;
+
+    del_btn.disabled=true;
+    del_btn.innerHTML='<span class="spinner-border spinner-border-sm"></span> Deleting...';
+    document.getElementById('del_result').innerHTML=
+        '<div class="alert alert-info py-2 small mb-0"><span class="spinner-border spinner-border-sm"></span> Deleting '+nodesToDelete.length+' node(s) for '+delMonth+'...</div>';
+
+    var promises=[];
+
+    nodesToDelete.forEach(function(node){
+        var path=node+'/'+year+'/'+month;
+        promises.push(
+            (function(n, p){
+                return database.ref(p).once('value').then(function(snap){
+                    var recordCount=0;
+                    var v=snap.val();
+                    if(v && typeof v==='object'){
+                        if(n==='TopSheets'){
+                            recordCount=Object.keys(v).length;
+                        } else {
+                            Object.keys(v).forEach(function(daN){
+                                var sub=v[daN];
+                                if(sub && typeof sub==='object'){
+                                    recordCount+=Object.keys(sub).length;
+                                }
+                            });
+                        }
+                    }
+                    return database.ref(p).remove().then(function(){
+                        var unit = (n==='TopSheets')?'report':(n==='Bills')?'bill':(n==='IOU_List')?'iou':'record';
+                        return '<i class="bi bi-check-circle text-success"></i> '+escHtml(n)+'/'+escHtml(year)+'/'+escHtml(month)+' &mdash; <strong>'+recordCount+' '+unit+(recordCount===1?'':'s')+'</strong> deleted';
+                    });
+                }).catch(function(err){
+                    return '<i class="bi bi-exclamation-triangle text-danger"></i> '+escHtml(n)+'/'+escHtml(year)+'/'+escHtml(month)+' &mdash; error: '+escHtml(err.message);
+                });
+            })(node, path)
+        );
+    });
+
+    Promise.all(promises).then(function(results){
+        del_btn.disabled=false;
+        del_btn.innerHTML='<i class="bi bi-trash3"></i> Delete Selected Month Data';
+        // Clear confirm text
+        document.getElementById('del_confirm_text').value='';
+        document.getElementById('del_result').innerHTML=
+            '<div class="alert alert-success py-2 small mb-0"><i class="bi bi-check-circle"></i> <strong>Delete complete!</strong><br>'+
+            'মাস: <strong>'+escHtml(delMonth)+'</strong><br>'+
+            results.join('<br>')+
+            '<br><br><strong>Page reload হচ্ছে...</strong></div>';
+        // Reload after 2.5 seconds to refresh all data
+        setTimeout(function(){location.reload();},2500);
+    });
 }
 
 
