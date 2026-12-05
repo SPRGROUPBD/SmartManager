@@ -227,6 +227,16 @@
   }
   .btn-danger:hover { background: #fee2e2; }
 
+  .kb-hint {
+    font-size: 11px;
+    color: #64748b;
+    font-family: Arial, sans-serif;
+    padding: 2px 8px;
+    background: #f1f5f9;
+    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+  }
+
   /* Tab Content Panels */
   .tab-panel { display: none; }
   .tab-panel.active { display: block; }
@@ -282,7 +292,7 @@
   }
 
   .col-header th {
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: bold;
     text-align: center;
     height: 26px;
@@ -303,6 +313,7 @@
 
   #sheetTable input[type="text"]:focus {
     background-color: #fffde7;
+    box-shadow: inset 0 0 0 1.5px #2563eb;
   }
 
   .text-center { text-align: center; }
@@ -486,7 +497,7 @@
       margin: 0 !important;
     }
 
-    .app-header, .toast, #tab-mpo, .no-print {
+    .app-header, .toast, #tab-mpo, .no-print, .kb-hint {
       display: none !important;
     }
 
@@ -550,6 +561,7 @@
     .blue-tint {
       color: #000000 !important;
       background-color: #ffffff !important;
+      box-shadow: none !important;
     }
   }
 </style>
@@ -560,9 +572,9 @@
   <div class="app-header">
     <div class="nav-tabs">
       <div class="tab-buttons">
-        <button class="tab-btn active" onclick="switchTab('sheet', this)">📄 DAILY COLLECTION SHEET</button>
-        <button class="tab-btn" onclick="switchTab('mpo', this)">👥 MPO MANAGEMENT</button>
-        <button class="tab-btn" onclick="switchTab('history', this)">📅 DAY-WISE SAVED REPORTS</button>
+        <button class="tab-btn active" onclick="switchTab('sheet', this)">DAILY COLLECTION SHEET</button>
+        <button class="tab-btn" onclick="switchTab('mpo', this)">MPO MANAGEMENT</button>
+        <button class="tab-btn" onclick="switchTab('history', this)">DAY-WISE SAVED REPORTS</button>
       </div>
       <div style="display: flex; gap: 6px; align-items: center; flex-wrap: nowrap;">
         <div class="sync-badge">
@@ -580,47 +592,90 @@
     <div class="toolbar" id="sheetToolbar">
       <div class="toolbar-group">
         <div class="date-picker-box">
-          <label for="reportDatePicker">📅 REPORT DATE:</label>
+          <label for="reportDatePicker">REPORT DATE:</label>
           <input type="date" id="reportDatePicker" onchange="onDateChange()">
         </div>
-        <button class="btn btn-success" onclick="saveReportToFirebase()">☁️ SAVE REPORT</button>
-        <button class="btn btn-primary" onclick="printCollectionSheet()">🖨️ PRINT B&W A4</button>
+        <button class="btn btn-success" onclick="saveReportToFirebase()">SAVE REPORT</button>
+        <button class="btn btn-primary" onclick="printCollectionSheet()">PRINT B&W A4</button>
       </div>
       <div class="toolbar-group">
-        <button class="btn btn-blue" onclick="addNewRow()">➕ ADD ROW</button>
-        <button class="btn" onclick="removeExtraRow()" title="REMOVE LAST EXTRA ROW">➖ REMOVE ROW</button>
-        <button class="btn btn-danger" onclick="clearSheetOnly()">🔄 CLEAR FORM</button>
+        <span class="kb-hint">ARROW KEYS / ENTER = MOVE BETWEEN ROWS</span>
+        <button class="btn btn-blue" onclick="addNewRow()">ADD ROW</button>
+        <button class="btn" onclick="removeExtraRow()" title="REMOVE LAST EXTRA ROW">REMOVE ROW</button>
+        <button class="btn btn-danger" onclick="clearSheetOnly()">CLEAR FORM</button>
       </div>
     </div>
   </div>
 
-  <!-- Datalist for Auto-Complete MPO Code & Name -->
+  <!-- Datalists for Auto-Complete -->
   <datalist id="mpoCodeList"></datalist>
   <datalist id="mpoNameList"></datalist>
+
+  <!-- Collection Type Datalist (6 options) -->
+  <datalist id="collectionTypeList">
+    <option value="CASH">
+    <option value="IBBL BANK">
+    <option value="PBL BANK">
+    <option value="DBBL BANK">
+    <option value="BKASH">
+    <option value="NAGAD">
+  </datalist>
+
+  <!-- Costing Name Datalist (26 options, typos fixed) -->
+  <datalist id="costingList">
+    <option value="BANK CHARGE">
+    <option value="BANK DEPOSIT">
+    <option value="CLEANER BILL EXPENSE">
+    <option value="COMPUTER ACCESSORIES">
+    <option value="COURIER EXPENSE">
+    <option value="DELIVERY EXPENSE">
+    <option value="DR. HONORARIUM EXPENSE">
+    <option value="EID BONUS">
+    <option value="ELECTRICITY BILL EXPENSE">
+    <option value="ENTERTAINMENT EXPENSE">
+    <option value="INCENTIVE (PRODUCT)">
+    <option value="INTERNET BILL EXPENSE">
+    <option value="LABOUR CHARGE">
+    <option value="LOCAL CONVEYANCE EXPENSE">
+    <option value="LUNCH BILL EXPENSE">
+    <option value="OUTSTANDING">
+    <option value="PACKING MATERIAL EXPENSE">
+    <option value="PHOTO COPY EXPENSE">
+    <option value="PRINTING EXPENSE (RIBBON)">
+    <option value="PRODUCT DELIVERY">
+    <option value="SALARY ADJUSTMENT">
+    <option value="SALES & COLLECTION INCENTIVE">
+    <option value="DEPOT SALARY">
+    <option value="STATIONARY EXPENSE">
+    <option value="TA/DA EXPENSE FOR RSM, AM, MPO">
+    <option value="TRADE LICENCE">
+    <option value="TRANSPORT EXPENSE">
+  </datalist>
 
   <!-- TAB 1: DAILY COLLECTION & COSTING SHEET -->
   <div id="tab-sheet" class="tab-panel active">
     <div class="sheet">
       <table id="sheetTable">
         <colgroup>
-          <col style="width: 4%;">   <!-- # -->
-          <col style="width: 8%;">   <!-- MPO CODE -->
-          <col style="width: 28%;">  <!-- MPO NAME -->
-          <col style="width: 12%;">  <!-- Coll.Amount -->
-          <col style="width: 15%;">  <!-- Remarks -->
-          <col style="width: 21%;">  <!-- COSTING NAME -->
-          <col style="width: 12%;">  <!-- AMOUNT -->
+          <col style="width: 3.5%;">   <!-- # -->
+          <col style="width: 8%;">     <!-- MPO CODE -->
+          <col style="width: 19%;">    <!-- MPO NAME -->
+          <col style="width: 11%;">    <!-- COLLECTION TYPE -->
+          <col style="width: 10%;">    <!-- COLL.AMOUNT -->
+          <col style="width: 11.5%;">  <!-- REMARKS -->
+          <col style="width: 27%;">    <!-- COSTING NAME -->
+          <col style="width: 10%;">    <!-- AMOUNT -->
         </colgroup>
 
         <thead>
           <tr>
-            <td colspan="7" class="title-main">MONICO PHARMA LTD</td>
+            <td colspan="8" class="title-main">MONICO PHARMA LTD</td>
           </tr>
           <tr>
-            <td colspan="7" class="title-sub">DAILY COLLECTION & COSTING MANAGEMENT</td>
+            <td colspan="8" class="title-sub">DAILY COLLECTION & COSTING MANAGEMENT</td>
           </tr>
           <tr class="depot-row">
-            <td colspan="5" class="text-center">KUSHTIA DEPOT</td>
+            <td colspan="6" class="text-center">KUSHTIA DEPOT</td>
             <td class="text-right" style="padding-right: 8px;">DATE</td>
             <td class="text-center">
               <input type="text" id="sheetDateDisplay" class="date-display" readonly>
@@ -630,6 +685,7 @@
             <th>#</th>
             <th>MPO CODE</th>
             <th>MPO NAME</th>
+            <th>COLLECTION TYPE</th>
             <th>COLL.AMOUNT</th>
             <th>REMARKS</th>
             <th class="text-left" style="padding-left: 6px;">COSTING NAME</th>
@@ -648,20 +704,20 @@
   <div id="tab-mpo" class="tab-panel">
     <div class="admin-container">
       <div class="admin-header">
-        <h2>👥 MPO MASTER DIRECTORY (KUSHTIA DEPOT)</h2>
+        <h2>MPO MASTER DIRECTORY (KUSHTIA DEPOT)</h2>
         <span style="font-size: 12px; color: #475569;">TOTAL MPOS: <strong id="totalMpoCount">0</strong></span>
       </div>
 
       <!-- Excel Bulk Import Bar -->
       <div class="excel-bar">
         <div class="excel-bar-info">
-          📊 EXCEL BULK IMPORT (.XLSX / .XLS / .CSV) — COLUMNS: MPO CODE | MPO NAME | TERRITORY | MOBILE
+          EXCEL BULK IMPORT (.XLSX / .XLS / .CSV) - COLUMNS: MPO CODE | MPO NAME | TERRITORY | MOBILE
         </div>
         <div class="excel-bar-actions">
           <input type="file" id="mpoExcelFileInput" accept=".xlsx, .xls, .csv" style="display: none;" onchange="handleMpoExcelUpload(event)">
-          <button class="btn" onclick="downloadSampleMpoExcel()">⬇️ SAMPLE EXCEL</button>
-          <button class="btn btn-blue" onclick="exportCurrentMpoExcel()">📤 EXPORT EXCEL</button>
-          <button class="btn btn-success" onclick="document.getElementById('mpoExcelFileInput').click()">📥 IMPORT EXCEL</button>
+          <button class="btn" onclick="downloadSampleMpoExcel()">SAMPLE EXCEL</button>
+          <button class="btn btn-blue" onclick="exportCurrentMpoExcel()">EXPORT EXCEL</button>
+          <button class="btn btn-success" onclick="document.getElementById('mpoExcelFileInput').click()">IMPORT EXCEL</button>
         </div>
       </div>
 
@@ -671,7 +727,7 @@
         <input type="text" id="newMpoName" placeholder="MPO FULL NAME" oninput="forceUpper(this)">
         <input type="text" id="newMpoTerritory" placeholder="TERRITORY / MARKET" oninput="forceUpper(this)">
         <input type="text" id="newMpoMobile" placeholder="MOBILE NO (OPTIONAL)" oninput="forceUpper(this)">
-        <button class="btn btn-success" onclick="saveMpoMaster()">➕ SAVE MPO</button>
+        <button class="btn btn-success" onclick="saveMpoMaster()">SAVE MPO</button>
       </div>
 
       <table class="data-table">
@@ -696,13 +752,13 @@
     <div class="admin-container">
       <div class="history-print-header">
         <div style="font-size: 17px; font-weight: bold;">MONICO PHARMA LTD</div>
-        <div style="font-size: 14px; font-weight: bold;">DAY-WISE SAVED COLLECTION & COSTING SUMMARY — KUSHTIA DEPOT</div>
+        <div style="font-size: 14px; font-weight: bold;">DAY-WISE SAVED COLLECTION & COSTING SUMMARY - KUSHTIA DEPOT</div>
       </div>
 
       <div class="admin-header no-print">
-        <h2>📅 DAY-WISE SAVED COLLECTION & COSTING REPORTS</h2>
+        <h2>DAY-WISE SAVED COLLECTION & COSTING REPORTS</h2>
         <div style="display: flex; gap: 8px; align-items: center;">
-          <button class="btn btn-primary" onclick="printHistorySummaryList()">🖨️ PRINT SUMMARY LIST</button>
+          <button class="btn btn-primary" onclick="printHistorySummaryList()">PRINT SUMMARY LIST</button>
         </div>
       </div>
 
@@ -748,15 +804,20 @@
   const BASE_PATH = 'kushtia_depot_daily_collection';
   const MIN_ROWS = 19;
   let currentTotalRows = 19;
+  let currentMpoEndRow = 13;
   let mpoDirectory = {};
 
   const DEFAULT_COSTING_NAMES = {
     1: 'BANK DEPOSIT',
     2: 'PRODUCT DELIVERY',
-    3: 'LOCAL CONVEYANCE',
+    3: 'LOCAL CONVEYANCE EXPENSE',
     4: 'SALARY ADJUSTMENT',
-    5: 'TA ADJUSTMENT',
-    6: 'ELECTRICITY'
+    5: 'TA/DA EXPENSE FOR RSM, AM, MPO',
+    6: 'ELECTRICITY BILL EXPENSE',
+    7: '',
+    8: '',
+    9: '',
+    10: ''
   };
 
   // ==========================================
@@ -863,7 +924,8 @@
   }
 
   // ==========================================
-  // 3. DYNAMIC TABLE BUILDER (22.50PX ROW HEIGHT)
+  // 3. DYNAMIC TABLE BUILDER (8 COLUMNS, 22.50PX ROW HEIGHT)
+  //    Columns: # | MPO CODE | MPO NAME | COLLECTION TYPE | COLL.AMOUNT | REMARKS | COSTING NAME | AMOUNT
   // ==========================================
   function buildSheetRows(rowCount = 19, preserveValues = false) {
     let snapshotData = null;
@@ -872,6 +934,18 @@
     }
 
     currentTotalRows = Math.max(MIN_ROWS, rowCount);
+
+    // Footer layout: last 6 rows of the sheet
+    //   grandTotalRow     : GRAND TOTAL COLLECTION + TOTAL COSTING (combined)
+    //   grandTotalRow + 1 : blank separator
+    //   grandTotalRow + 2 : TOTAL COLLECTION+BF + signature boxes (rowspan=3)
+    //   grandTotalRow + 3 : TOTAL COSTING (summary)
+    //   grandTotalRow + 4 : CLOSING BALANCE
+    //   currentTotalRows  : RSM SIGN + DIC SIGN labels (below signature boxes)
+    const grandTotalRow = currentTotalRows - 5;
+    const mpoEndRow = grandTotalRow - 1;
+    currentMpoEndRow = mpoEndRow;
+
     const tbody = document.getElementById('sheetBody');
     let html = '';
 
@@ -879,62 +953,69 @@
     html += `
       <tr>
         <td class="text-center">1</td>
-        <td colspan="2" class="text-center">OPENING BALANCE</td>
+        <td colspan="3" class="text-center bold">OPENING BALANCE</td>
         <td>
-          <input type="text" id="openingBalance" class="coll-input" oninput="formatInputNumber(this); calculateTotals();">
+          <input type="text" id="openingBalance" class="coll-input" placeholder="0" oninput="formatInputNumber(this); calculateTotals();">
         </td>
         <td><input type="text" id="rem_1" oninput="forceUpper(this)"></td>
-        <td><input type="text" id="costName_1" value="${DEFAULT_COSTING_NAMES[1]}" oninput="forceUpper(this)"></td>
-        <td><input type="text" id="costAmt_1" class="cost-input" oninput="formatInputNumber(this); calculateTotals();"></td>
+        <td><input type="text" id="costName_1" list="costingList" value="${DEFAULT_COSTING_NAMES[1]}" oninput="forceUpper(this)"></td>
+        <td><input type="text" id="costAmt_1" class="cost-input" placeholder="0" oninput="formatInputNumber(this); calculateTotals();"></td>
       </tr>
     `;
-
-    const signStartRow = currentTotalRows - 3;
 
     for (let i = 2; i <= currentTotalRows; i++) {
       html += `<tr>`;
-      html += `<td class="text-center">${i}</td>`;
-      html += `<td><input type="text" id="mpoCode_${i}" class="mpo-code-input" list="mpoCodeList" oninput="forceUpper(this); onMpoCodeInput(${i}, this.value)" onchange="onMpoCodeInput(${i}, this.value)" onblur="onMpoCodeInput(${i}, this.value)"></td>`;
-      html += `<td><input type="text" id="mpoName_${i}" list="mpoNameList" oninput="forceUpper(this); onMpoNameInput(${i}, this.value)" onchange="onMpoNameInput(${i}, this.value)"></td>`;
-      html += `<td><input type="text" id="collAmt_${i}" class="coll-input" oninput="formatInputNumber(this); calculateTotals();"></td>`;
-      html += `<td><input type="text" id="rem_${i}" oninput="forceUpper(this)"></td>`;
 
-      if (i <= 10) {
-        const defaultCost = DEFAULT_COSTING_NAMES[i] || '';
-        html += `<td><input type="text" id="costName_${i}" value="${defaultCost}" oninput="forceUpper(this)"></td>`;
-        html += `<td><input type="text" id="costAmt_${i}" class="cost-input" oninput="formatInputNumber(this); calculateTotals();"></td>`;
-      } else if (i === 11) {
-        html += `<td class="gray-bg bold">TOTAL COSTING</td>`;
+      if (i <= mpoEndRow) {
+        // MPO collection row (rows 2 to mpoEndRow)
+        html += `<td class="text-center">${i}</td>`;
+        html += `<td><input type="text" id="mpoCode_${i}" class="mpo-code-input" list="mpoCodeList" oninput="forceUpper(this); onMpoCodeInput(${i}, this.value)" onchange="onMpoCodeInput(${i}, this.value)" onblur="onMpoCodeInput(${i}, this.value)"></td>`;
+        html += `<td><input type="text" id="mpoName_${i}" list="mpoNameList" oninput="forceUpper(this); onMpoNameInput(${i}, this.value)"></td>`;
+        html += `<td><input type="text" id="collType_${i}" list="collectionTypeList" oninput="forceUpper(this)" placeholder="-"></td>`;
+        html += `<td><input type="text" id="collAmt_${i}" class="coll-input" placeholder="0" oninput="formatInputNumber(this); calculateTotals();"></td>`;
+        html += `<td><input type="text" id="rem_${i}" oninput="forceUpper(this)"></td>`;
+        if (i <= 10) {
+          // Rows 2-10 have paired costing slots
+          const defaultCost = DEFAULT_COSTING_NAMES[i] || '';
+          html += `<td><input type="text" id="costName_${i}" list="costingList" value="${defaultCost}" oninput="forceUpper(this)"></td>`;
+          html += `<td><input type="text" id="costAmt_${i}" class="cost-input" placeholder="0" oninput="formatInputNumber(this); calculateTotals();"></td>`;
+        } else {
+          // Rows 11+ have no costing slots (collection-only entries)
+          html += `<td colspan="2"></td>`;
+        }
+      } else if (i === grandTotalRow) {
+        // GRAND TOTAL COLLECTION (left, blue-tint) + TOTAL COSTING (right, gray-bg)
+        html += `<td colspan="4" class="blue-tint text-center bold">GRAND TOTAL COLLECTION</td>`;
+        html += `<td id="grandTotalCollection" class="blue-tint text-right bold" style="padding-right: 6px;">0</td>`;
+        html += `<td class="blue-tint"></td>`;
+        html += `<td class="gray-bg bold text-left" style="padding-left: 6px;">TOTAL COSTING</td>`;
         html += `<td id="totalCostingTop" class="gray-bg text-right bold red-text" style="padding-right: 6px;">0</td>`;
-      } else if (i === 12) {
-        html += `<td></td><td></td>`;
-      } else if (i === 13) {
-        html += `<td>TOTAL COLLECTION+BF</td>`;
-        html += `<td id="totalCollectionSummary" class="text-right" style="padding-right: 6px;">0</td>`;
-      } else if (i === 14) {
-        html += `<td>TOTAL COSTING</td>`;
-        html += `<td id="totalCostingSummary" class="text-right bold red-text" style="padding-right: 6px;">0</td>`;
-      } else if (i === 15) {
-        html += `<td>CLOSING BALANCE</td>`;
-        html += `<td id="closingBalance" class="text-right bold" style="padding-right: 6px;">0</td>`;
-      } else if (i < signStartRow) {
-        html += `<td></td><td></td>`;
-      } else if (i === signStartRow) {
-        html += `<td rowspan="4" class="sign-area"></td>`;
-        html += `<td rowspan="4" class="sign-area"></td>`;
+      } else if (i === grandTotalRow + 1) {
+        // Blank separator row
+        html += `<td colspan="8"></td>`;
+      } else if (i === grandTotalRow + 2) {
+        // TOTAL COLLECTION+BF + signature boxes start (rowspan=3)
+        html += `<td colspan="4" class="text-left bold" style="padding-left: 6px;">TOTAL COLLECTION+BF</td>`;
+        html += `<td colspan="2" id="totalCollectionSummary" class="text-right bold" style="padding-right: 6px;">0</td>`;
+        html += `<td rowspan="3" class="sign-area"></td>`;
+        html += `<td rowspan="3" class="sign-area"></td>`;
+      } else if (i === grandTotalRow + 3) {
+        // TOTAL COSTING (summary)
+        html += `<td colspan="4" class="text-left bold" style="padding-left: 6px;">TOTAL COSTING</td>`;
+        html += `<td colspan="2" id="totalCostingSummary" class="text-right bold red-text" style="padding-right: 6px;">0</td>`;
+      } else if (i === grandTotalRow + 4) {
+        // CLOSING BALANCE
+        html += `<td colspan="4" class="text-left bold" style="padding-left: 6px;">CLOSING BALANCE</td>`;
+        html += `<td colspan="2" id="closingBalance" class="text-right bold" style="padding-right: 6px;">0</td>`;
+      } else if (i === currentTotalRows) {
+        // RSM SIGN + DIC SIGN labels (below signature boxes)
+        html += `<td colspan="6"></td>`;
+        html += `<td class="sign-label">RSM SIGN</td>`;
+        html += `<td class="sign-label">DIC SIGN</td>`;
       }
+
       html += `</tr>`;
     }
-
-    html += `
-      <tr>
-        <td colspan="3" class="blue-tint text-center bold">GRAND TOTAL COLLECTION</td>
-        <td id="grandTotalCollection" class="blue-tint text-right bold" style="padding-right: 6px;">0</td>
-        <td class="blue-tint"></td>
-        <td class="sign-label">RSM SIGN</td>
-        <td class="sign-label">DIC SIGN</td>
-      </tr>
-    `;
 
     tbody.innerHTML = html;
 
@@ -946,21 +1027,19 @@
 
   function addNewRow() {
     buildSheetRows(currentTotalRows + 1, true);
-    showToast(`➕ ROW ${currentTotalRows} ADDED`);
+    showToast(`ROW ${currentTotalRows} ADDED`);
     const nextCodeInput = document.getElementById(`mpoCode_${currentTotalRows}`);
     if (nextCodeInput) nextCodeInput.focus();
-    // Structure changed — schedule an auto-save so the new row count persists
     scheduleAutoSave();
   }
 
   function removeExtraRow() {
     if (currentTotalRows <= MIN_ROWS) {
-      showToast(`⚠️ MINIMUM ${MIN_ROWS} ROWS REQUIRED`);
+      showToast(`MINIMUM ${MIN_ROWS} ROWS REQUIRED`);
       return;
     }
     buildSheetRows(currentTotalRows - 1, true);
-    showToast(`➖ REMOVED ROW ${currentTotalRows + 1}`);
-    // Structure changed — schedule an auto-save so the row removal persists
+    showToast(`REMOVED ROW ${currentTotalRows + 1}`);
     scheduleAutoSave();
   }
 
@@ -1018,7 +1097,7 @@
 
   function directPrintSavedReport(isoDate) {
     if (!isoDate) return;
-    showToast(`🖨️ PREPARING ${formatDisplayDate(isoDate)} FOR B&W PRINT...`);
+    showToast(`PREPARING ${formatDisplayDate(isoDate)} FOR B&W PRINT...`);
     loadReportByDate(isoDate, () => {
       document.body.classList.remove('print-history-list');
       setTimeout(() => {
@@ -1056,7 +1135,7 @@
 
   function calculateTotals() {
     let totalCollection = parseAmount(document.getElementById('openingBalance')?.value);
-    for (let i = 2; i <= currentTotalRows; i++) {
+    for (let i = 2; i <= currentMpoEndRow; i++) {
       const el = document.getElementById(`collAmt_${i}`);
       if (el) totalCollection += parseAmount(el.value);
     }
@@ -1073,7 +1152,8 @@
     const formattedCost = formatNumber(totalCosting);
     const formattedClosing = formatNumber(closingBalance);
 
-    document.getElementById('totalCostingTop').textContent = formattedCost;
+    const totalCostingTopEl = document.getElementById('totalCostingTop');
+    if (totalCostingTopEl) totalCostingTopEl.textContent = formattedCost;
     document.getElementById('totalCollectionSummary').textContent = formattedColl;
     document.getElementById('totalCostingSummary').textContent = formattedCost;
     document.getElementById('closingBalance').textContent = formattedClosing;
@@ -1112,7 +1192,7 @@
     const mobile = document.getElementById('newMpoMobile').value.trim().toUpperCase();
 
     if (!code || !name) {
-      alert('PLEASE ENTER BOTH MPO CODE AND MPO NAME.');
+      showToast('PLEASE ENTER BOTH MPO CODE AND MPO NAME');
       return;
     }
 
@@ -1128,16 +1208,15 @@
       document.getElementById('newMpoName').value = '';
       document.getElementById('newMpoTerritory').value = '';
       document.getElementById('newMpoMobile').value = '';
-      showToast(`✅ MPO ${code} (${name}) SAVED!`);
+      showToast(`MPO ${code} (${name}) SAVED!`);
     }).catch(err => {
-      alert('ERROR SAVING MPO: ' + err.message);
+      showToast('ERROR SAVING MPO: ' + err.message);
     });
   }
 
-  // Download Sample Excel Template
   function downloadSampleMpoExcel() {
     if (typeof XLSX === 'undefined') {
-      alert('EXCEL LIBRARY STILL LOADING, PLEASE TRY AGAIN IN A SECOND.');
+      showToast('EXCEL LIBRARY STILL LOADING, PLEASE TRY AGAIN');
       return;
     }
     const sampleRows = [
@@ -1152,15 +1231,14 @@
     XLSX.writeFile(wb, 'MPO_MASTER_TEMPLATE_KUSHTIA.xlsx');
   }
 
-  // Export Existing MPO Directory to Excel
   function exportCurrentMpoExcel() {
     if (typeof XLSX === 'undefined') {
-      alert('EXCEL LIBRARY STILL LOADING.');
+      showToast('EXCEL LIBRARY STILL LOADING');
       return;
     }
     const keys = Object.keys(mpoDirectory).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     if (keys.length === 0) {
-      alert('NO MPOS IN DIRECTORY TO EXPORT.');
+      showToast('NO MPOS IN DIRECTORY TO EXPORT');
       return;
     }
     const rows = keys.map(k => ({
@@ -1176,13 +1254,12 @@
     XLSX.writeFile(wb, 'KUSHTIA_DEPOT_MPO_DIRECTORY.xlsx');
   }
 
-  // Import MPO List from Excel (.xlsx, .xls, .csv)
   function handleMpoExcelUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
 
     if (typeof XLSX === 'undefined') {
-      alert('EXCEL LIBRARY NOT LOADED. CHECK INTERNET CONNECTION.');
+      showToast('EXCEL LIBRARY NOT LOADED. CHECK INTERNET');
       event.target.value = '';
       return;
     }
@@ -1197,7 +1274,7 @@
         const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
 
         if (!rows || rows.length === 0) {
-          alert('THE SELECTED EXCEL FILE IS EMPTY.');
+          showToast('THE SELECTED EXCEL FILE IS EMPTY');
           event.target.value = '';
           return;
         }
@@ -1206,7 +1283,6 @@
         let importedCount = 0;
 
         rows.forEach(row => {
-          // Flexible header matching (handles MPO CODE, Code, MPO_CODE, etc.)
           let code = '';
           let name = '';
           let territory = '';
@@ -1228,7 +1304,6 @@
             }
           });
 
-          // Fallback to positional columns if custom headers were used
           if (!code && !name) {
             const vals = Object.values(row).map(v => String(v || '').trim().toUpperCase());
             if (vals[0] && vals[1]) {
@@ -1247,23 +1322,23 @@
         });
 
         if (importedCount === 0) {
-          alert('NO VALID MPO ROWS FOUND. ENSURE COLUMNS INCLUDE "MPO CODE" AND "MPO NAME".');
+          showToast('NO VALID MPO ROWS FOUND. ENSURE COLUMNS INCLUDE "MPO CODE" AND "MPO NAME"');
           event.target.value = '';
           return;
         }
 
         db.ref(`${BASE_PATH}/mpos`).update(updates)
           .then(() => {
-            showToast(`✅ SUCCESSFULLY IMPORTED ${importedCount} MPOS FROM EXCEL!`);
+            showToast(`SUCCESSFULLY IMPORTED ${importedCount} MPOS FROM EXCEL!`);
             event.target.value = '';
           })
           .catch(err => {
-            alert('FIREBASE IMPORT ERROR: ' + err.message);
+            showToast('FIREBASE IMPORT ERROR: ' + err.message);
             event.target.value = '';
           });
 
       } catch (err) {
-        alert('FAILED TO READ EXCEL FILE: ' + err.message);
+        showToast('FAILED TO READ EXCEL FILE: ' + err.message);
         event.target.value = '';
       }
     };
@@ -1283,7 +1358,7 @@
   function deleteMpoMaster(safeKey) {
     if (!confirm('DELETE THIS MPO FROM THE MASTER LIST?')) return;
     db.ref(`${BASE_PATH}/mpos/${safeKey}`).remove()
-      .then(() => showToast('🗑️ MPO REMOVED'));
+      .then(() => showToast('MPO REMOVED'));
   }
 
   function renderMpoTable() {
@@ -1363,7 +1438,7 @@
   }
 
   function recheckAllMpoCodesOnSheet() {
-    for (let i = 2; i <= currentTotalRows; i++) {
+    for (let i = 2; i <= currentMpoEndRow; i++) {
       const codeEl = document.getElementById(`mpoCode_${i}`);
       const nameEl = document.getElementById(`mpoName_${i}`);
       if (codeEl && codeEl.value.trim() && nameEl && !nameEl.value.trim()) {
@@ -1373,17 +1448,18 @@
   }
 
   // ==========================================
-  // 8. FORM STATE CAPTURE & APPLY
+  // 8. FORM STATE CAPTURE & APPLY (8-column with collType)
   // ==========================================
   function captureCurrentFormState() {
     const collections = {};
-    for (let i = 2; i <= currentTotalRows; i++) {
+    for (let i = 2; i <= currentMpoEndRow; i++) {
       const code = (document.getElementById(`mpoCode_${i}`)?.value || '').trim().toUpperCase();
       const name = (document.getElementById(`mpoName_${i}`)?.value || '').trim().toUpperCase();
+      const collType = (document.getElementById(`collType_${i}`)?.value || '').trim().toUpperCase();
       const amt = (document.getElementById(`collAmt_${i}`)?.value || '').trim();
       const rem = (document.getElementById(`rem_${i}`)?.value || '').trim().toUpperCase();
-      if (code || name || amt || rem) {
-        collections[i] = { code, name, amt, rem };
+      if (code || name || collType || amt || rem) {
+        collections[i] = { code, name, collType, amt, rem };
       }
     }
 
@@ -1405,11 +1481,9 @@
 
   function applyFormState(data) {
     if (!data) return;
-    // Suppress auto-save while programmatically populating the form
-    // (setting .value from JS does not fire 'input' events, but we guard
-    // anyway in case other handlers run during load).
     const wasSuppressed = isAutoSaveSuppressed;
     isAutoSaveSuppressed = true;
+
     if (document.getElementById('openingBalance')) {
       document.getElementById('openingBalance').value = data.openingBalance || '';
     }
@@ -1423,6 +1497,9 @@
         if (document.getElementById(`mpoCode_${rowIdx}`)) {
           document.getElementById(`mpoCode_${rowIdx}`).value = (r.code || '').toUpperCase();
           document.getElementById(`mpoName_${rowIdx}`).value = (r.name || '').toUpperCase();
+          if (document.getElementById(`collType_${rowIdx}`)) {
+            document.getElementById(`collType_${rowIdx}`).value = (r.collType || '').toUpperCase();
+          }
           document.getElementById(`collAmt_${rowIdx}`).value = r.amt || '';
           document.getElementById(`rem_${rowIdx}`).value = (r.rem || '').toUpperCase();
         }
@@ -1433,12 +1510,12 @@
       Object.keys(data.costings).forEach(rowIdx => {
         const c = data.costings[rowIdx];
         if (document.getElementById(`costName_${rowIdx}`)) {
-          document.getElementById(`costName_${rowIdx}`).value = (c.name !== undefined ? c.name : (DEFAULT_COSTING_NAMES[rowIdx] || '')).toUpperCase();
+          document.getElementById(`costName_${rowIdx}`).value = c.name !== undefined ? c.name : (DEFAULT_COSTING_NAMES[rowIdx] || '');
           document.getElementById(`costAmt_${rowIdx}`).value = c.amt || '';
         }
       });
     }
-    // Restore prior suppression state (form population done)
+
     isAutoSaveSuppressed = wasSuppressed;
   }
 
@@ -1470,11 +1547,10 @@
   function saveReportToFirebase() {
     const isoDate = document.getElementById('reportDatePicker').value;
     if (!isoDate) {
-      alert('PLEASE SELECT A REPORT DATE FIRST.');
+      showToast('PLEASE SELECT A REPORT DATE FIRST');
       return;
     }
 
-    // Cancel any pending auto-save so it does not race with the manual save
     if (autoSaveTimer) {
       clearTimeout(autoSaveTimer);
       autoSaveTimer = null;
@@ -1501,10 +1577,11 @@
 
     db.ref(`${BASE_PATH}/reports/${isoDate}`).set(payload)
       .then(() => {
-        showToast(`☁️ SAVED REPORT FOR ${payload.displayDate}!`);
+        showToast(`SAVED REPORT FOR ${payload.displayDate}!`);
+        setAutoSaveStatus('saved', 'MANUAL SAVE OK');
       })
       .catch(err => {
-        alert('FAILED TO SAVE REPORT: ' + err.message);
+        showToast('FAILED TO SAVE REPORT: ' + err.message);
       });
   }
 
@@ -1531,7 +1608,7 @@
           recheckAllMpoCodesOnSheet();
           calculateTotals();
           if (!onCompleteCallback) {
-            showToast(`✅ LOADED REPORT FOR ${formatDisplayDate(isoDate)}`);
+            showToast(`LOADED REPORT FOR ${formatDisplayDate(isoDate)}`);
           }
         } else {
           buildSheetRows(MIN_ROWS, false);
@@ -1540,12 +1617,12 @@
             document.getElementById('openingBalance').value = prev.closingBalance;
             calculateTotals();
             if (!onCompleteCallback) {
-              showToast(`✅ NEW SHEET (${formatDisplayDate(isoDate)}) — OPENING BALANCE AUTO-SET FROM ${prev.fromDate} (${prev.closingBalance})`);
+              showToast(`NEW SHEET (${formatDisplayDate(isoDate)}) - OPENING BALANCE AUTO-SET FROM ${prev.fromDate} (${prev.closingBalance})`);
             }
           } else {
             calculateTotals();
             if (!onCompleteCallback) {
-              showToast(`📄 NEW BLANK SHEET FOR ${formatDisplayDate(isoDate)}`);
+              showToast(`NEW BLANK SHEET FOR ${formatDisplayDate(isoDate)}`);
             }
           }
         }
@@ -1555,14 +1632,11 @@
         }
       })
       .catch(err => {
-        alert('ERROR LOADING REPORT: ' + err.message);
+        showToast('ERROR LOADING REPORT: ' + err.message);
       });
   }
 
   function onDateChange() {
-    // Cancel any pending auto-save for the previous date before loading a
-    // different report (otherwise stale form data could be written under
-    // the new date's key).
     cancelPendingAutoSave();
     const isoDate = document.getElementById('reportDatePicker').value;
     loadReportByDate(isoDate);
@@ -1591,7 +1665,7 @@
             <td style="text-align: right; font-weight: bold;">${sum.closingBalance || '0'}</td>
             <td class="no-print" style="text-align: center; white-space: nowrap;">
               <button class="btn btn-primary" style="padding: 4px 9px; font-size: 11px;" onclick="openReportFromHistory('${iso}')">OPEN</button>
-              <button class="btn btn-success" style="padding: 4px 9px; font-size: 11px;" onclick="directPrintSavedReport('${iso}')">🖨️ PRINT</button>
+              <button class="btn btn-success" style="padding: 4px 9px; font-size: 11px;" onclick="directPrintSavedReport('${iso}')">PRINT</button>
               <button class="btn btn-danger" style="padding: 4px 8px; font-size: 11px;" onclick="deleteSavedReport('${iso}')">DEL</button>
             </td>
           </tr>
@@ -1609,13 +1683,11 @@
   function deleteSavedReport(isoDate) {
     if (!confirm(`DELETE SAVED REPORT FOR ${formatDisplayDate(isoDate)}?`)) return;
     db.ref(`${BASE_PATH}/reports/${isoDate}`).remove()
-      .then(() => showToast('🗑️ SAVED REPORT DELETED'));
+      .then(() => showToast('SAVED REPORT DELETED'));
   }
 
   function clearSheetOnly() {
     if (!confirm('CLEAR CURRENT SCREEN FIELDS? (SAVED FIREBASE DATA WILL REMAIN SAFE UNTIL OVERWRITTEN)')) return;
-    // Suppress auto-save while clearing, so we do NOT overwrite the saved
-    // Firebase record with blank values.
     const wasSuppressed = isAutoSaveSuppressed;
     isAutoSaveSuppressed = true;
     buildSheetRows(MIN_ROWS, false);
@@ -1626,6 +1698,8 @@
 
   // ==========================================
   // 10. CONNECTION MONITOR & KEYBOARD NAVIGATION
+  //     Arrow Up/Down + Enter move between rows in the SAME column.
+  //     Tab moves horizontally between cells (default browser behavior).
   // ==========================================
   function monitorFirebaseConnection() {
     db.ref('.info/connected').on('value', snap => {
@@ -1642,21 +1716,40 @@
   }
 
   document.getElementById('sheetTable').addEventListener('keydown', function(e) {
-    if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
-      e.preventDefault();
-      const id = e.target.id;
-      const match = id.match(/^([a-zA-Z]+)_(\d+)$/);
-      if (match) {
-        const prefix = match[1];
-        const nextRow = parseInt(match[2], 10) + 1;
-        const nextEl = document.getElementById(`${prefix}_${nextRow}`);
-        if (nextEl) nextEl.focus();
+    if (e.target.tagName !== 'INPUT') return;
+    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+
+    e.preventDefault();
+
+    const id = e.target.id;
+    const match = id.match(/^([a-zA-Z]+)_(\d+)$/);
+    if (!match) return;
+
+    const prefix = match[1];
+    const currentRowNum = parseInt(match[2], 10);
+
+    let targetRowNum;
+    if (e.key === 'ArrowUp') {
+      targetRowNum = currentRowNum - 1;
+    } else {
+      targetRowNum = currentRowNum + 1;
+    }
+
+    if (targetRowNum < 1 || targetRowNum > currentMpoEndRow) {
+      return;
+    }
+
+    const targetEl = document.getElementById(`${prefix}_${targetRowNum}`);
+    if (targetEl && targetEl.tagName === 'INPUT') {
+      targetEl.focus();
+      if (typeof targetEl.select === 'function') {
+        targetEl.select();
       }
     }
   });
 
   // ==========================================
-  // 11. AUTO-SAVE HOOK — fires on every keystroke / input change in the sheet
+  // 11. AUTO-SAVE HOOK - fires on every keystroke / input change in the sheet
   //     (Debounced via scheduleAutoSave so we do not hammer Firebase.)
   // ==========================================
   document.getElementById('sheetTable').addEventListener('input', function(e) {
@@ -1664,14 +1757,17 @@
       scheduleAutoSave();
     }
   });
-  // Also flush a pending auto-save before printing so the printed copy matches
-  // what is currently in Firebase.
+
+  // Flush a pending auto-save before printing so the printed copy matches Firebase.
   const _origPrintCollectionSheet = printCollectionSheet;
   printCollectionSheet = function() {
     flushPendingAutoSave();
     setTimeout(() => _origPrintCollectionSheet(), 50);
   };
 
+  // ==========================================
+  // 12. INITIALIZATION ON PAGE LOAD
+  // ==========================================
   window.addEventListener('DOMContentLoaded', () => {
     buildSheetRows(MIN_ROWS, false);
     monitorFirebaseConnection();
