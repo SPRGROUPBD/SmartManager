@@ -124,6 +124,28 @@
         .iou-row-locked{cursor:not-allowed;opacity:.9}
         .iou-row-locked td{background:#fff8ec!important}
         .iou-typing-banner{background:#fff3e0;border:1px solid #ffb74d;color:#e65100;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+        /* ---- Bill Entry expense table: column text always visible ---- */
+        #expense_table thead th{position:sticky;top:0;z-index:5;background:#0d6efd!important;color:#fff!important;font-weight:700;font-size:12px;white-space:nowrap;border-color:#0a58ca!important;text-align:center}
+        #expense_table .exp-mode{min-width:118px}
+        .exp-invalid>td{background:#fff5f5!important}
+        .exp-invalid input,.exp-invalid select{border-color:#dc3545!important;box-shadow:0 0 0 2px rgba(220,53,69,.18)}
+        @media(max-width:576px){
+            #expense_table thead{display:none}
+            #expense_table{display:block;width:100%}
+            #expense_table tbody,#expense_table tfoot{display:block;width:100%}
+            #expense_table tbody tr{display:block;background:#fff;border:1px solid #cdd6e0;border-radius:10px;margin-bottom:10px;padding:8px 10px;box-shadow:0 1px 5px rgba(0,0,0,.08)}
+            #expense_table tbody td{display:flex;align-items:center;gap:8px;border:none!important;padding:2px 0;background:transparent!important}
+            #expense_table tbody td::before{content:attr(data-label);font-weight:700;font-size:11px;color:#0d6efd;min-width:56px;flex-shrink:0;letter-spacing:.2px}
+            #expense_table tbody td.exp-x{margin-top:4px;padding-top:6px;border-top:1px dashed #dfe6ee!important}
+            #expense_table tbody td.exp-x::before{display:none}
+            #expense_table tbody td.exp-x .btn{width:100%;padding:2px}
+            #expense_table tbody td .form-control,#expense_table tbody td .form-select{flex:1;min-width:0}
+            #expense_table tfoot tr{display:flex;align-items:center;gap:10px;border:1px solid #a8d5ba;border-radius:10px;padding:8px 12px;margin:4px 0 8px;background:#f0fff6}
+            #expense_table tfoot tr.table-info{background:#eaf6ff;border-color:#9ecdf5}
+            #expense_table tfoot td{display:block;border:none!important;flex:1;padding:2px 0;background:transparent!important;text-align:left!important}
+            #expense_table tfoot td:last-child{flex:1.4}
+            #expense_table tbody tr.exp-invalid{background:#fff5f5;border-color:#dc3545}
+        }
     </style>
 </head>
 <body>
@@ -297,7 +319,7 @@
                     <div class="row g-1"><div class="col-4"><label>From</label><input type="text" id="q_from" class="form-control form-control-sm" placeholder="From"></div><div class="col-4"><label>To</label><input type="text" id="q_to" class="form-control form-control-sm" placeholder="To"></div><div class="col-4"><label>Mode</label><select id="q_mode" class="form-select form-control-sm"><option>Rickshaw</option><option>Auto</option><option>Bus</option><option>CNG</option><option>Van</option><option>Motorcycle</option><option>Tempo</option><option>Pickup</option><option>Daily Allowance</option><option>Labour Bill</option></select></div><div class="col-4"><label>Amount</label><input type="number" id="q_amount" class="form-control form-control-sm" placeholder="0"></div><div class="col-4"><label>DA Exp</label><input type="number" id="q_da_expense" class="form-control form-control-sm" placeholder="0"></div><div class="col-4 d-flex align-items-end"><button onclick="addQuickEntryRow()" class="btn btn-success btn-sm w-100"><i class="bi bi-plus-lg"></i> Add</button></div></div>
                     <small class="text-muted d-block mt-1">Excel: Date, From, To, Mode, Amount, DA</small>
                 </div>
-                <div class="table-responsive"><table class="table table-bordered table-sm"><thead class="table-light"><tr><th>Date</th><th>From</th><th>To</th><th>Mode</th><th>Amount</th><th>DA</th><th>Total</th><th>X</th></tr></thead><tbody id="expense_table_body"></tbody><tfoot><tr><td colspan="4" class="text-end fw-bold">Grand Total:</td><td colspan="3"><input type="text" id="grand_total" class="form-control form-control-sm fw-bold text-center" value="0" readonly></td></tr><tr class="table-info"><td colspan="4" class="text-end fw-bold">Cost (%):</td><td colspan="3"><span id="form_cost_percent" class="fw-bold">0%</span></td></tr></tfoot></table></div>
+                <div class="table-responsive"><table class="table table-bordered table-sm" id="expense_table"><thead class="table-light"><tr><th>Date</th><th>From</th><th>To</th><th>Mode</th><th>Amount</th><th>DA</th><th>Total</th><th>Del</th></tr></thead><tbody id="expense_table_body"></tbody><tfoot><tr><td colspan="4" class="text-end fw-bold">Grand Total:</td><td colspan="3"><input type="text" id="grand_total" class="form-control form-control-sm fw-bold text-center" value="0" readonly></td></tr><tr class="table-info"><td colspan="4" class="text-end fw-bold">Cost (%):</td><td colspan="3"><span id="form_cost_percent" class="fw-bold">0%</span></td></tr></tfoot></table></div>
                 <div class="d-grid gap-2 d-md-flex justify-content-md-end mb-2"><span id="auto_save_status" class="text-muted align-self-center me-auto"></span><button onclick="addExpenseRow()" class="btn btn-secondary btn-sm">+ Row</button><button onclick="clearBillForm()" class="btn btn-danger btn-sm">Clear</button><button id="draft_btn" onclick="submitOrUpdateBill('draft')" class="btn btn-secondary btn-sm">Save Draft</button><button id="main_submit_btn" onclick="submitOrUpdateBill('red')" class="btn btn-success btn-sm">Submit Bill</button><button id="cancel_edit_btn" onclick="cancelEdit()" class="btn btn-warning btn-sm hidden">Cancel</button></div>
             </div>
         </div>
@@ -824,7 +846,8 @@ function submitOrUpdateBill(statusType){
     var remarks=document.getElementById('form_remarks').value;
     var billData={daName:targetDaName,depot:targetDepot,depDate:document.getElementById('form_dep_date').value,retDate:document.getElementById('form_ret_date').value,submitDate:document.getElementById('form_submit_date').value,route:document.getElementById('form_route').value,mpo:document.getElementById('form_mpo').value,summaryNo:document.getElementById('form_summary').value,invoiceVal:parseFloat(document.getElementById('form_invoice_val').value)||0,returnVal:parseFloat(document.getElementById('form_return_val').value)||0,soldVal:parseFloat(document.getElementById('form_sold_val').value)||0,invoiceQty:parseInt(document.getElementById('form_invoice_qty').value)||0,bundleQty:parseInt(document.getElementById('form_bundle_qty').value)||0,totalAmount:grandTotal,originalAmount:grandTotal,status:statusType,timestamp:Date.now(),iouId:currentIouId,iouAmount:iouAmount,remarks:remarks,deduction:0};
     var expenses=[];document.querySelectorAll('#expense_table_body tr').forEach(function(r){expenses.push({date:r.querySelector('.exp-date').value,from:r.querySelector('.exp-from').value,to:r.querySelector('.exp-to').value,mode:r.querySelector('.exp-mode').value,amount:r.querySelector('.exp-amount').value,da:r.querySelector('.exp-da').value});});
-    billData.expenses=expenses;if(!billData.route){alert("Fill Route");return;}
+    billData.expenses=expenses;if(!billData.route){alert("Fill Route");document.getElementById('form_route').focus();return;}
+    if(statusType!=='draft'){var problems=validateExpenseRows();if(problems.length){alert("\u26a0 Wrong / missing input (vul input) in bill rows:\n\n"+problems.join("\n")+"\n\nThe wrong rows are marked RED. Fix them, then press Submit Bill again.\n(\u09b2\u09be\u09b2 \u09a6\u09be\u0997\u09be\u09a8\u09cb \u09b0\u09cb-\u098f \u09ad\u09c1\u09b2 / \u09ab\u09be\u0981\u0995\u09be \u0987\u09a8\u09aa\u09c1\u099f \u0986\u099b\u09c7 \u2014 \u09a0\u09bf\u0995 \u0995\u09b0\u09c7 \u0986\u09ac\u09be\u09b0 Submit \u09a6\u09bf\u09a8\u0964)");return;}}
     var billDate=billData.submitDate||billData.depDate;var dp=getDateParts(billDate);var safeName=sanitizeKey(targetDaName);
     var basePath='Bills/'+dp.year+'/'+dp.month+'/'+safeName;
     var processIOU=function(){
@@ -994,6 +1017,26 @@ function importExpensesToTable(){
 }
 
 // ========== INLINE TABLE FUNCTIONS ========== 
+function markRowValid(el){var tr=el&&el.closest?el.closest('tr'):null;if(tr)tr.classList.remove('exp-invalid');}
+function validateExpenseRows(){
+    var problems=[];
+    document.querySelectorAll('#expense_table_body tr').forEach(function(tr,i){
+        tr.classList.remove('exp-invalid');
+        var mode=tr.querySelector('.exp-mode').value;
+        var from=tr.querySelector('.exp-from').value.trim();
+        var to=tr.querySelector('.exp-to').value.trim();
+        var amount=parseFloat(tr.querySelector('.exp-amount').value)||0;
+        var da=parseFloat(tr.querySelector('.exp-da').value)||0;
+        var missing=[];
+        if(mode==='Daily Allowance'){if(!(da>0))missing.push('DA Expense');}
+        else if(mode==='Labour Bill'){if(!(amount>0))missing.push('Amount');}
+        else{if(!from&&!to)missing.push('From / To');if(!(amount>0))missing.push('Amount');}
+        if(missing.length){problems.push('Row '+(i+1)+' ['+mode+']: '+missing.join(', '));tr.classList.add('exp-invalid');}
+    });
+    var first=document.querySelector('#expense_table_body tr.exp-invalid');
+    if(first){try{first.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}}
+    return problems;
+}
 function addExpenseRowWithData(exp) {
     var tb = document.getElementById('expense_table_body');
     var tr = document.createElement('tr');
@@ -1001,14 +1044,14 @@ function addExpenseRowWithData(exp) {
     var modes = ['Rickshaw','Auto','Bus','CNG','Van','Motorcycle','Tempo','Pickup','Daily Allowance','Labour Bill'];
     var modeOpts = modes.map(function(m){return '<option '+(exp.mode===m?'selected':'')+'>'+m+'</option>';}).join('');
     
-    tr.innerHTML = '<td><input type="date" class="form-control form-control-sm exp-date" value="'+(exp.date||'')+'"></td>' +
-        '<td><input type="text" class="form-control form-control-sm exp-from" value="'+escHtml(exp.from||'')+'" '+(isDA?'disabled':'')+'></td>' +
-        '<td><input type="text" class="form-control form-control-sm exp-to" value="'+escHtml(exp.to||'')+'" '+(isDA?'disabled':'')+'></td>' +
-        '<td><select class="form-select form-select-sm exp-mode" onchange="toggleRowInputs(this)">'+modeOpts+'</select></td>' +
-        '<td><input type="number" class="form-control form-control-sm text-end exp-amount" value="'+(exp.amount||0)+'" oninput="calculateRowTotal(this)" '+(isDA?'disabled':'')+'></td>' +
-        '<td><input type="number" class="form-control form-control-sm text-end exp-da" value="'+(exp.da||0)+'" oninput="calculateRowTotal(this)" '+(!isDA?'disabled':'')+'></td>' +
-        '<td><input type="text" class="form-control form-control-sm text-end exp-total" value="0" readonly></td>' +
-        '<td><button class="btn btn-sm btn-outline-danger" onclick="removeRow(this)">X</button></td>';
+    tr.innerHTML = '<td data-label="Date"><input type="date" title="Date" class="form-control form-control-sm exp-date" value="'+(exp.date||'')+'" oninput="markRowValid(this)"></td>' +
+        '<td data-label="From"><input type="text" placeholder="From" title="From" class="form-control form-control-sm exp-from" value="'+escHtml(exp.from||'')+'" '+(isDA?'disabled':'')+' oninput="markRowValid(this)"></td>' +
+        '<td data-label="To"><input type="text" placeholder="To" title="To" class="form-control form-control-sm exp-to" value="'+escHtml(exp.to||'')+'" '+(isDA?'disabled':'')+' oninput="markRowValid(this)"></td>' +
+        '<td data-label="Mode"><select class="form-select form-select-sm exp-mode" onchange="toggleRowInputs(this);markRowValid(this)">'+modeOpts+'</select></td>' +
+        '<td data-label="Amount"><input type="number" title="Amount" class="form-control form-control-sm text-end exp-amount" value="'+(exp.amount||0)+'" oninput="calculateRowTotal(this);markRowValid(this)" '+(isDA?'disabled':'')+'></td>' +
+        '<td data-label="DA"><input type="number" title="DA Expense" class="form-control form-control-sm text-end exp-da" value="'+(exp.da||0)+'" oninput="calculateRowTotal(this);markRowValid(this)" '+(!isDA?'disabled':'')+'></td>' +
+        '<td data-label="Total"><input type="text" title="Total (Amount + DA)" class="form-control form-control-sm text-end exp-total" value="0" readonly></td>' +
+        '<td class="exp-x"><button class="btn btn-sm btn-outline-danger" title="Remove this row" onclick="removeRow(this)">\u2715 Remove</button></td>';
     tb.appendChild(tr);
     calculateRowTotal(tr.querySelector('.exp-amount'));
 }
