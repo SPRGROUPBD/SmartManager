@@ -96,6 +96,8 @@
         .clickable-row{cursor:pointer}.clickable-row:hover{background:#e3f2fd}
         .cut-amount{color:red;text-decoration:line-through;margin-right:6px;font-weight:700}
         .payable-amount{color:green;font-weight:700}
+        .ded-hide .ded-col{display:none!important}
+        .exp-deduction{color:#dc3545;font-weight:600}
         .quick-entry-card{background:#f8f9fa;border:1px solid #dee2e6;border-radius:8px;padding:12px;margin-bottom:10px}
         .quick-entry-card label{font-size:13px;font-weight:600;color:#0d47a1}
         .global-month-bar{background:linear-gradient(135deg,#0d6efd,#0b5ed7);color:#fff;border-radius:8px;padding:6px 12px;display:flex;align-items:center;gap:8px;box-shadow:0 2px 8px rgba(13,110,253,.3)}
@@ -403,7 +405,7 @@
                     <div class="row g-1"><div class="col-4"><label>From</label><input type="text" id="q_from" class="form-control form-control-sm" placeholder="From"></div><div class="col-4"><label>To</label><input type="text" id="q_to" class="form-control form-control-sm" placeholder="To"></div><div class="col-4"><label>Mode</label><select id="q_mode" class="form-select form-control-sm"><option>Rickshaw</option><option>Auto</option><option>Bus</option><option>CNG</option><option>Van</option><option>Motorcycle</option><option>Tempo</option><option>Pickup</option><option>Daily Allowance</option><option>Labour Bill</option></select></div><div class="col-4"><label>Amount</label><input type="number" id="q_amount" class="form-control form-control-sm" placeholder="0"></div><div class="col-4"><label>DA Exp</label><input type="number" id="q_da_expense" class="form-control form-control-sm" placeholder="0"></div><div class="col-4 d-flex align-items-end"><button onclick="addQuickEntryRow()" class="btn btn-success btn-sm w-100"><i class="bi bi-plus-lg"></i> Add</button></div></div>
                     <small class="text-muted d-block mt-1">Excel: Date, From, To, Mode, Amount, DA</small>
                 </div>
-                <div class="table-responsive"><table class="table table-bordered table-sm"><thead class="table-light"><tr><th>Date</th><th>From</th><th>To</th><th>Mode</th><th>Amount</th><th>DA</th><th>Total</th><th>X</th></tr></thead><tbody id="expense_table_body"></tbody><tfoot><tr><td colspan="4" class="text-end fw-bold">Grand Total:</td><td colspan="3"><input type="text" id="grand_total" class="form-control form-control-sm fw-bold text-center" value="0" readonly></td></tr><tr class="table-info"><td colspan="4" class="text-end fw-bold">Cost (%):</td><td colspan="3"><span id="form_cost_percent" class="fw-bold">0%</span></td></tr></tfoot></table></div>
+                <div class="table-responsive"><table id="expense_table" class="table table-bordered table-sm ded-hide"><thead class="table-light"><tr><th>Date</th><th>From</th><th>To</th><th>Mode</th><th>Amount</th><th>DA</th><th class="ded-col">Deduction</th><th>Total</th><th>X</th></tr></thead><tbody id="expense_table_body"></tbody><tfoot><tr class="table-danger ded-col"><td colspan="4" class="text-end fw-bold">Total Deduction:</td><td colspan="4" class="text-end fw-bold text-danger" id="ded_total">0.00</td></tr><tr><td colspan="4" class="text-end fw-bold" id="grand_total_label">Grand Total:</td><td colspan="4"><input type="text" id="grand_total" class="form-control form-control-sm fw-bold text-center" value="0" readonly></td></tr><tr class="table-info"><td colspan="4" class="text-end fw-bold">Cost (%):</td><td colspan="4"><span id="form_cost_percent" class="fw-bold">0%</span></td></tr></tfoot></table></div>
                 <div class="d-grid gap-2 d-md-flex justify-content-md-end mb-2"><span id="auto_save_status" class="text-muted align-self-center me-auto"></span><button onclick="addExpenseRow()" class="btn btn-secondary btn-sm">+ Row</button><button onclick="clearBillForm()" class="btn btn-danger btn-sm">Clear</button><button id="draft_btn" onclick="submitOrUpdateBill('draft')" class="btn btn-secondary btn-sm">Save Draft</button><button id="main_submit_btn" onclick="submitOrUpdateBill('red')" class="btn btn-success btn-sm">Submit Bill</button><button id="cancel_edit_btn" onclick="cancelEdit()" class="btn btn-warning btn-sm hidden">Cancel</button></div>
             </div>
         </div>
@@ -506,7 +508,7 @@
             <div class="card dash-card no-print mb-2"><div class="card-body p-2"><div class="row g-2 align-items-end"><div class="col-md-5"><label class="fw-bold text-muted">Filter DA</label><select id="filter_approved_da" class="form-select form-select-sm" onchange="loadBills()"><option value="">All DAs</option></select></div><div class="col-md-5"><label class="fw-bold text-muted">Month</label><input type="month" id="filter_approved_month" class="form-control form-control-sm" onchange="setGlobalMonth(this.value)"></div><div class="col-md-2"><button onclick="resetApprovedFilter()" class="btn btn-outline-danger btn-sm w-100"><i class="bi bi-x-circle"></i> Clear Filter</button></div></div></div></div>
             <div class="card dash-card no-print"><div class="card-body p-1">
                 <div class="d-flex justify-content-between align-items-center p-1 mb-1">
-                    <h6 class="text-center text-muted mb-0">Approved Bills</h6>
+                    <h6 class="text-center text-muted mb-0">Approved Bills <small class="text-success" style="font-size:10px">Edit = IOU stays used, deduction editable &middot; Delete = IOU becomes active</small></h6>
                     <button id="btnPrintApprovedBatch" onclick="printNextApprovedBatch()" class="btn btn-dark btn-sm"><i class="bi bi-printer"></i> Print Next 10</button>
                 </div>
             <div class="table-responsive"><table class="table table-bordered table-hover table-sm"><thead class="table-secondary"><tr><th>Date</th><th>DA</th><th>Route</th><th class="text-end">IOU</th><th class="text-end">TP Sales</th><th class="text-end">User Bill</th><th class="text-end">User %</th><th class="text-end">Payable</th><th class="text-end">Payable %</th><th>Status</th><th>Action</th></tr></thead><tbody id="approved_bill_table_body"><tr><td colspan="11" class="text-center">Loading...</td></tr></tbody><tfoot id="approved_bill_table_foot" class="table-success fw-bold"></tfoot></table></div></div></div>
@@ -941,12 +943,15 @@ let _iouLoaded=false;
 // Variables for batch printing Approved History
 let approvedPrintCache=[];
 let approvedPrintIndex=0;
+// Approved-bill edit/delete state (DIC): edit keeps the IOU 'used', delete makes the IOU 'active' again
+let editingApprovedBill=false;
 
 function sanitizeKey(s){return String(s||'').replace(/[.#$\[\]\/]/g,'_');}
 function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function getCurrentMonth(){var n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');}
 function formatMonthLabel(m){if(!m)return'All Time';var p=m.split('-');var ms=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return ms[parseInt(p[1])-1]+'-'+p[0];}
 function formatDate(d){if(!d)return'';if(d.indexOf('-')===2)return d;if(d.indexOf('-')!==4)return d;var p=d.split('-');return p[2]+'-'+p[1]+'-'+p[0];}
+function toInputDate(s){s=String(s||'');if(s.indexOf('-')===2){var p=s.split('-');if(p.length===3)return p[2]+'-'+p[1]+'-'+p[0];}return s;}
 function isBillRequiredIOU(t){return t==='Delivery'||t==='Collection'||t==='Return';}
 function isNoBillIOU(t){return t==='General'||t==='Bill Payment';}
 
@@ -1893,6 +1898,17 @@ function editIOU(id){
     var iouEntryTabEl=document.getElementById('iou-entry-tab');if(iouEntryTabEl){var tab=new bootstrap.Tab(iouEntryTabEl);tab.show();}window.scrollTo({top:0,behavior:'smooth'});
 }
 function deleteIOU(id){var iou=iouListGlobal[id];if(!iou){alert("Not found");return;}if(!confirm("Delete?"))return;database.ref('IOU_List/'+iou._year+'/'+iou._month+'/'+sanitizeKey(iou._daName)+'/'+id).remove().then(function(){if(editingIouId===id)clearIOUForm();reloadAllData();}).catch(function(e){alert(e.message);});}
+// Robust IOU status setter: works even if the IOU is not in the (month-filtered) global cache
+function setIOUStatusById(iouId,status,done){
+    if(!iouId){if(done)done();return;}
+    var apply=function(f){database.ref('IOU_List/'+f._year+'/'+f._month+'/'+sanitizeKey(f._daName)+'/'+iouId).update({status:status}).then(function(){if(done)done();}).catch(function(e){alert(e.message);if(done)done();});};
+    var ciou=iouListGlobal[iouId];
+    if(ciou&&ciou._year&&ciou._month&&ciou._daName){apply(ciou);return;}
+    database.ref('IOU_List').once('value',function(snap){
+        var all=collectIOUs(snap,null,null);var f=all[iouId];
+        if(f&&f._year&&f._month&&f._daName)apply(f);else if(done)done();
+    },function(){if(done)done();});
+}
 function cancelIOUEdit(){clearIOUForm();}
 
 function resetIOUFilter(){
@@ -1937,12 +1953,14 @@ function calculateSoldValue(){var inv=parseFloat(document.getElementById('form_i
 function addQuickEntryRow(){var from=document.getElementById('q_from').value,to=document.getElementById('q_to').value,mode=document.getElementById('q_mode').value,amount=document.getElementById('q_amount').value,da=document.getElementById('q_da_expense').value,date=document.getElementById('form_dep_date').value;var modesNoRoute=['Daily Allowance','Labour Bill'];if(!modesNoRoute.includes(mode)){if(!from&&!to){alert("Enter From/To");return;}}addExpenseRowWithData({date:date,from:from,to:to,mode:mode,amount:amount,da:da});calculateGrandTotal();triggerAutoSave();document.getElementById('q_from').value='';document.getElementById('q_to').value='';document.getElementById('q_amount').value='';document.getElementById('q_da_expense').value='';document.getElementById('q_from').focus();}
 function addExpenseRow(){var today=document.getElementById('form_dep_date').value||new Date().toISOString().split('T')[0];addExpenseRowWithData({date:today,from:'',to:'',mode:'Rickshaw',amount:0,da:0});triggerAutoSave();}
 function removeRow(btn){var tb=document.getElementById('expense_table_body');if(tb.rows.length>1)btn.parentNode.parentNode.remove();else{var row=tb.rows[0];row.querySelectorAll('input').forEach(function(i){if(i.type!=='date')i.value='';else i.value=document.getElementById('form_dep_date').value;});var sel=row.querySelector('select');sel.selectedIndex=0;toggleRowInputs(sel);}calculateGrandTotal();triggerAutoSave();}
-function calculateRowTotal(input){var row=input.parentNode.parentNode;var amount=parseFloat(row.querySelector('.exp-amount').value)||0,da=parseFloat(row.querySelector('.exp-da').value)||0;row.querySelector('.exp-total').value=amount+da;calculateGrandTotal();}
-function calculateGrandTotal(){var total=0;document.querySelectorAll('.exp-total').forEach(function(t){total+=(parseFloat(t.value)||0);});document.getElementById('grand_total').value=total;updateEntryFormCostPercent();}
+function calculateRowTotal(input){var row=input.parentNode.parentNode;var amount=parseFloat(row.querySelector('.exp-amount').value)||0,da=parseFloat(row.querySelector('.exp-da').value)||0;var dEl=row.querySelector('.exp-deduction');var ded=dEl?(parseFloat(dEl.value)||0):0;row.querySelector('.exp-total').value=amount+da-ded;calculateGrandTotal();}
+function calculateGrandTotal(){var total=0,dedT=0;document.querySelectorAll('#expense_table_body tr').forEach(function(r){total+=(parseFloat(r.querySelector('.exp-total').value)||0);var dEl=r.querySelector('.exp-deduction');if(dEl)dedT+=(parseFloat(dEl.value)||0);});document.getElementById('grand_total').value=total;var dOut=document.getElementById('ded_total');if(dOut)dOut.innerText=dedT.toFixed(2);updateEntryFormCostPercent();}
+function setDedColumnVisible(show){var t=document.getElementById('expense_table');if(!t)return;if(show)t.classList.remove('ded-hide');else t.classList.add('ded-hide');var lbl=document.getElementById('grand_total_label');if(lbl)lbl.innerText=show?'Payable Total:':'Grand Total:';}
 function updateEntryFormCostPercent(){var inv=parseFloat(document.getElementById('form_invoice_val').value)||0,total=parseFloat(document.getElementById('grand_total').value)||0;document.getElementById('form_cost_percent').innerText=inv>0?((total/inv)*100).toFixed(2)+"%":"0%";}
 function prepareBillEntryForm(){if(currentUser.role!=='user')return;document.getElementById('form_da_name').value=currentUser.name;document.getElementById('form_depot').value=currentUser.depot;var today=new Date().toISOString().split('T')[0];document.getElementById('form_dep_date').value=today;document.getElementById('form_ret_date').value=today;document.getElementById('form_submit_date').value=today;document.getElementById('expense_table_body').innerHTML='';if(!editingBillId)loadLocalDraft();}
 
 function submitOrUpdateBill(statusType){
+    if(editingApprovedBill)statusType='green';
     var targetDaName,targetDepot;
     if(editingBillId&&editingBillYear&&editingBillMonth&&editingBillDaName){targetDaName=editingBillDaName;targetDepot=document.getElementById('form_depot').value||'Kushtia';}
     else{targetDaName=currentUser.name;targetDepot=currentUser.depot||'Kushtia';}
@@ -1950,18 +1968,27 @@ function submitOrUpdateBill(statusType){
     var iouAmount=parseFloat(document.getElementById('form_iou_amount').value)||0;
     var remarks=document.getElementById('form_remarks').value;
     var billData={daName:targetDaName,depot:targetDepot,depDate:document.getElementById('form_dep_date').value,retDate:document.getElementById('form_ret_date').value,submitDate:document.getElementById('form_submit_date').value,route:document.getElementById('form_route').value,mpo:document.getElementById('form_mpo').value,summaryNo:document.getElementById('form_summary').value,invoiceVal:parseFloat(document.getElementById('form_invoice_val').value)||0,returnVal:parseFloat(document.getElementById('form_return_val').value)||0,soldVal:parseFloat(document.getElementById('form_sold_val').value)||0,invoiceQty:parseInt(document.getElementById('form_invoice_qty').value)||0,bundleQty:parseInt(document.getElementById('form_bundle_qty').value)||0,totalAmount:grandTotal,originalAmount:grandTotal,status:statusType,timestamp:Date.now(),iouId:currentIouId,iouAmount:iouAmount,remarks:remarks,deduction:0};
-    var expenses=[];document.querySelectorAll('#expense_table_body tr').forEach(function(r){expenses.push({date:r.querySelector('.exp-date').value,from:r.querySelector('.exp-from').value,to:r.querySelector('.exp-to').value,mode:r.querySelector('.exp-mode').value,amount:r.querySelector('.exp-amount').value,da:r.querySelector('.exp-da').value});});
+    var expenses=[];document.querySelectorAll('#expense_table_body tr').forEach(function(r){expenses.push({date:r.querySelector('.exp-date').value,from:r.querySelector('.exp-from').value,to:r.querySelector('.exp-to').value,mode:r.querySelector('.exp-mode').value,amount:r.querySelector('.exp-amount').value,da:r.querySelector('.exp-da').value,deduction:r.querySelector('.exp-deduction')?(parseFloat(r.querySelector('.exp-deduction').value)||0):0});});
+    if(editingApprovedBill){
+        var gTot=0,nTot=0,dTot=0;
+        expenses.forEach(function(ex){var g=(parseFloat(ex.amount)||0)+(parseFloat(ex.da)||0);var d=parseFloat(ex.deduction)||0;gTot+=g;nTot+=g-d;dTot+=d;});
+        billData.originalAmount=gTot;billData.totalAmount=nTot;billData.deduction=dTot;
+    }
     billData.expenses=expenses;if(!billData.route){alert("Fill Route");return;}
     var billDate=billData.submitDate||billData.depDate;var dp=getDateParts(billDate);var safeName=sanitizeKey(targetDaName);
     var basePath='Bills/'+dp.year+'/'+dp.month+'/'+safeName;
     var processIOU=function(){
+        if(editingApprovedBill){
+            if(currentIouId){setIOUStatusById(currentIouId,'used');}
+            return;
+        }
         if(editingBillId&&originalIouId&&originalIouYear&&originalIouMonth&&originalIouDaName&&originalIouId!==currentIouId){database.ref('IOU_List/'+originalIouYear+'/'+originalIouMonth+'/'+sanitizeKey(originalIouDaName)+'/'+originalIouId).update({status:'active'});}
         if(currentIouId){var ciou=iouListGlobal[currentIouId];if(ciou&&ciou._year&&ciou._month&&ciou._daName){database.ref('IOU_List/'+ciou._year+'/'+ciou._month+'/'+sanitizeKey(ciou._daName)+'/'+currentIouId).update({status:statusType==='draft'?'active':'used'});} }
     };
     var afterSave=function(){
         clearLocalDraft();
         alert(statusType==='draft'?"Draft Saved!":"Submitted!");
-        document.getElementById('form_route').value='';document.getElementById('form_mpo').value='';document.getElementById('form_summary').value='';document.getElementById('form_invoice_val').value='';document.getElementById('form_return_val').value=0;document.getElementById('form_invoice_qty').value='';document.getElementById('form_bundle_qty').value=0;document.getElementById('form_remarks').value='';document.getElementById('grand_total').value='0';document.getElementById('form_cost_percent').innerText='0%';document.getElementById('expense_table_body').innerHTML='';document.getElementById('form_iou_amount').value=0;calculateSoldValue();currentIouId=null;originalIouId=null;originalIouYear=null;originalIouMonth=null;originalIouDaName=null;
+        document.getElementById('form_route').value='';document.getElementById('form_mpo').value='';document.getElementById('form_summary').value='';document.getElementById('form_invoice_val').value='';document.getElementById('form_return_val').value=0;document.getElementById('form_invoice_qty').value='';document.getElementById('form_bundle_qty').value=0;document.getElementById('form_remarks').value='';document.getElementById('grand_total').value='0';document.getElementById('form_cost_percent').innerText='0%';document.getElementById('expense_table_body').innerHTML='';setDedColumnVisible(false);var dOut=document.getElementById('ded_total');if(dOut)dOut.innerText='0.00';document.getElementById('form_iou_amount').value=0;calculateSoldValue();currentIouId=null;originalIouId=null;originalIouYear=null;originalIouMonth=null;originalIouDaName=null;
         editingBillId=null;editingBillYear=null;editingBillMonth=null;editingBillDaName=null;
         document.getElementById('main_submit_btn').innerText="Submit Bill";document.getElementById('main_submit_btn').className='btn btn-success btn-sm';
         document.getElementById('cancel_edit_btn').classList.add('hidden');
@@ -1971,7 +1998,8 @@ function submitOrUpdateBill(statusType){
         setTimeout(function(){loadBills();},1200);
     };
     if(editingBillId&&editingBillYear&&editingBillMonth&&editingBillDaName){
-        database.ref('Bills/'+editingBillYear+'/'+editingBillMonth+'/'+sanitizeKey(editingBillDaName)+'/'+editingBillId).update(billData,function(error){if(error)alert("Error");else{processIOU();alert("Updated!");cancelEdit();document.getElementById('history-tab').click();setTimeout(function(){loadBills();},400);}});
+        var wasApprovedEdit=editingApprovedBill;
+        database.ref('Bills/'+editingBillYear+'/'+editingBillMonth+'/'+sanitizeKey(editingBillDaName)+'/'+editingBillId).update(billData,function(error){if(error)alert("Error");else{processIOU();alert(wasApprovedEdit?("Approved Bill Updated!\nDeduction: "+(billData.deduction||0).toFixed(2)+"\nPayable: "+(billData.totalAmount||0).toFixed(2)+"\nIOU stays USED."):"Updated!");cancelEdit();document.getElementById(wasApprovedEdit?'approved-history-tab':'history-tab').click();setTimeout(function(){loadBills();},400);}});
     }else{
         var newBillRef=database.ref(basePath).push();
         newBillRef.set(billData,function(error){if(error)alert("Error");else{processIOU();afterSave();}});
@@ -1982,6 +2010,7 @@ function editBill(billId,year,month,daName){
     database.ref('Bills/'+year+'/'+month+'/'+sanitizeKey(daName)+'/'+billId).once('value',function(snapshot){
         var bill=snapshot.val();if(!bill)return;
         if(currentUser.role==='user'&&(bill.status==='orange'||bill.status==='green')){alert("This bill is already checked/approved. Cannot edit.");return;}
+        editingApprovedBill=(bill.status==='green'&&currentUser.role!=='user');
         clearLocalDraft();editingBillId=billId;editingBillYear=year;editingBillMonth=month;editingBillDaName=daName;
         originalIouId=bill.iouId||null;currentIouId=bill.iouId||null;
         if(currentIouId&&iouListGlobal[currentIouId]){var ciou=iouListGlobal[currentIouId];originalIouYear=ciou._year;originalIouMonth=ciou._month;originalIouDaName=ciou._daName;}
@@ -1995,9 +2024,16 @@ function editBill(billId,year,month,daName){
         document.getElementById('form_remarks').value=bill.remarks||'';
         var tb=document.getElementById('expense_table_body');tb.innerHTML='';
         if(bill.expenses){bill.expenses.forEach(function(exp){addExpenseRowWithData(exp);});}
-        calculateGrandTotal();calculateSoldValue();
-        document.getElementById('main_submit_btn').innerText="Update Bill";document.getElementById('main_submit_btn').className='btn btn-warning btn-sm';
-        document.getElementById('cancel_edit_btn').classList.add('hidden');
+        setDedColumnVisible(editingApprovedBill);calculateGrandTotal();calculateSoldValue();
+        if(editingApprovedBill){
+            document.getElementById('main_submit_btn').innerText="Update Approved Bill";document.getElementById('main_submit_btn').className='btn btn-warning btn-sm';
+            document.getElementById('cancel_edit_btn').classList.remove('hidden');
+            var dBtn=document.getElementById('draft_btn');if(dBtn)dBtn.classList.add('hidden');
+            var sEl=document.getElementById('auto_save_status');if(sEl){sEl.innerText="Editing APPROVED bill - IOU stays USED, Deduction editable";sEl.className='text-warning fw-bold align-self-center me-auto';}
+        }else{
+            document.getElementById('main_submit_btn').innerText="Update Bill";document.getElementById('main_submit_btn').className='btn btn-warning btn-sm';
+            document.getElementById('cancel_edit_btn').classList.add('hidden');
+        }
         document.querySelectorAll('.tab-pane').forEach(function(p){p.classList.remove('show','active');});
         document.getElementById('entryTab').classList.add('show','active');
         document.querySelectorAll('.nav-link').forEach(function(l){l.classList.remove('active');});
@@ -2016,7 +2052,20 @@ function deleteBill(billId,year,month,daName){
         }).catch(function(e){alert(e.message);});
     });
 }
-function cancelEdit(){editingBillId=null;editingBillYear=null;editingBillMonth=null;editingBillDaName=null;originalIouId=null;originalIouYear=null;originalIouMonth=null;originalIouDaName=null;document.getElementById('main_submit_btn').innerText="Submit Bill";document.getElementById('main_submit_btn').className='btn btn-success btn-sm';document.getElementById('cancel_edit_btn').classList.add('hidden');clearLocalDraft();prepareBillEntryForm();if(currentUser.role!=='user')document.getElementById('history-tab').click();}
+// Delete an APPROVED bill (Approved History tab): the linked IOU becomes ACTIVE again
+function deleteApprovedBill(billId,year,month,daName){
+    if(currentUser.role==='user'){alert("Not allowed.");return;}
+    database.ref('Bills/'+year+'/'+month+'/'+sanitizeKey(daName)+'/'+billId).once('value',function(snapshot){
+        var bill=snapshot.val();if(!bill)return;
+        var iouId=bill.iouId||null;
+        if(!confirm("Delete this APPROVED bill?"+(iouId?"\n\nThe linked IOU will become ACTIVE again.":"")))return;
+        database.ref('Bills/'+year+'/'+month+'/'+sanitizeKey(daName)+'/'+billId).remove().then(function(){
+            var finish=function(){alert("Approved bill deleted!"+(iouId?"\nLinked IOU is now ACTIVE again.":""));loadBills();setTimeout(function(){loadBills();},800);};
+            if(iouId){setIOUStatusById(iouId,'active',finish);}else{finish();}
+        }).catch(function(e){alert(e.message);});
+    });
+}
+function cancelEdit(){var wasApprovedEdit=editingApprovedBill;editingApprovedBill=false;setDedColumnVisible(false);editingBillId=null;editingBillYear=null;editingBillMonth=null;editingBillDaName=null;originalIouId=null;originalIouYear=null;originalIouMonth=null;originalIouDaName=null;document.getElementById('main_submit_btn').innerText="Submit Bill";document.getElementById('main_submit_btn').className='btn btn-success btn-sm';document.getElementById('cancel_edit_btn').classList.add('hidden');var dRBtn=document.getElementById('draft_btn');if(dRBtn)dRBtn.classList.remove('hidden');var rSEl=document.getElementById('auto_save_status');if(rSEl){rSEl.innerText='';rSEl.className='text-muted align-self-center me-auto';}clearLocalDraft();prepareBillEntryForm();if(currentUser.role!=='user')document.getElementById(wasApprovedEdit?'approved-history-tab':'history-tab').click();}
 
 function resetHistoryFilter(){
     document.getElementById('filter_history_da').value='';
@@ -2162,8 +2211,8 @@ function loadBills(){
                 else trA.classList.add('status-green');
                 var aSt=item.b.status==='orange'?'<span class="badge bg-warning text-dark">CHECKED</span>':'<span class="badge bg-success">APPROVED</span>';
                 var aPay=item.deduction>0?'<span class="cut-amount">'+item.originalAmount.toFixed(2)+'</span> <span class="payable-amount">'+item.approvedAmount.toFixed(2)+'</span>':item.approvedAmount.toFixed(2);
-                var aAct='<button class="btn btn-info btn-sm text-white" onclick="printBill(\''+item.billId+'\',\''+item.y+'\',\''+item.m+'\',\''+item.dn+'\')"><i class="bi bi-printer"></i></button>';
-                trA.innerHTML='<td>'+formatDate(getBillDate(b))+'</td><td>'+escHtml(b.daName)+'</td><td>'+escHtml(b.route||'N/A')+'</td><td class="text-end">'+item.iou.toFixed(2)+'</td><td class="text-end">'+item.sales.toFixed(2)+'</td><td class="text-end">'+item.originalAmount.toFixed(2)+'</td><td class="text-end">'+item.userBillPer+'%</td><td class="text-end fw-bold">'+aPay+'</td><td class="text-end">'+item.payPer+'%</td><td>'+aSt+'</td><td>'+aAct+'</td>';
+                var aAct='<button class="btn btn-info btn-sm text-white" title="Print" onclick="printBill(\''+item.billId+'\',\''+item.y+'\',\''+item.m+'\',\''+item.dn+'\')"><i class="bi bi-printer"></i></button> <button class="btn btn-warning btn-sm" title="Edit (IOU stays used, deduction editable)" onclick="editBill(\''+item.billId+'\',\''+item.y+'\',\''+item.m+'\',\''+item.dn+'\')"><i class="bi bi-pencil"></i></button> <button class="btn btn-danger btn-sm" title="Delete (IOU becomes active)" onclick="deleteApprovedBill(\''+item.billId+'\',\''+item.y+'\',\''+item.m+'\',\''+item.dn+'\')"><i class="bi bi-trash"></i></button>';
+                trA.innerHTML='<td>'+formatDate(getBillDate(b))+'</td><td>'+escHtml(b.daName)+'</td><td>'+escHtml(b.route||'N/A')+'</td><td class="text-end">'+item.iou.toFixed(2)+'</td><td class="text-end">'+item.sales.toFixed(2)+'</td><td class="text-end">'+item.originalAmount.toFixed(2)+'</td><td class="text-end">'+item.userBillPer+'%</td><td class="text-end fw-bold">'+aPay+'</td><td class="text-end">'+item.payPer+'%</td><td>'+aSt+'</td><td class="text-nowrap">'+aAct+'</td>';
                 appBody.appendChild(trA);
             });
             if(approvedVisibleCount===0){
@@ -2852,12 +2901,13 @@ function addExpenseRowWithData(exp) {
     var modes = ['Rickshaw','Auto','Bus','CNG','Van','Motorcycle','Tempo','Pickup','Daily Allowance','Labour Bill'];
     var modeOpts = modes.map(function(m){return '<option '+(exp.mode===m?'selected':'')+'>'+m+'</option>';}).join('');
     
-    tr.innerHTML = '<td><input type="date" class="form-control form-control-sm exp-date" value="'+(exp.date||'')+'"></td>' +
+    tr.innerHTML = '<td><input type="date" class="form-control form-control-sm exp-date" value="'+toInputDate(exp.date||'')+'"></td>' +
         '<td><input type="text" class="form-control form-control-sm exp-from" value="'+escHtml(exp.from||'')+'" '+(isDA?'disabled':'')+'></td>' +
         '<td><input type="text" class="form-control form-control-sm exp-to" value="'+escHtml(exp.to||'')+'" '+(isDA?'disabled':'')+'></td>' +
         '<td><select class="form-select form-select-sm exp-mode" onchange="toggleRowInputs(this)">'+modeOpts+'</select></td>' +
         '<td><input type="number" class="form-control form-control-sm text-end exp-amount" value="'+(exp.amount||0)+'" oninput="calculateRowTotal(this)" '+(isDA?'disabled':'')+'></td>' +
         '<td><input type="number" class="form-control form-control-sm text-end exp-da" value="'+(exp.da||0)+'" oninput="calculateRowTotal(this)" '+(!isDA?'disabled':'')+'></td>' +
+        '<td class="ded-col"><input type="number" step="any" min="0" class="form-control form-control-sm text-end exp-deduction" value="'+(parseFloat(exp.deduction)||0)+'" oninput="calculateRowTotal(this)"></td>' +
         '<td><input type="text" class="form-control form-control-sm text-end exp-total" value="0" readonly></td>' +
         '<td><button class="btn btn-sm btn-outline-danger" onclick="removeRow(this)">X</button></td>';
     tb.appendChild(tr);
@@ -2865,6 +2915,7 @@ function addExpenseRowWithData(exp) {
 }
 
 function clearBillForm() {
+    if(editingApprovedBill){cancelEdit();return;}
     document.getElementById('form_route').value='';
     document.getElementById('form_mpo').value='';
     document.getElementById('form_summary').value='';
@@ -2876,6 +2927,7 @@ function clearBillForm() {
     document.getElementById('grand_total').value='0';
     document.getElementById('form_cost_percent').innerText='0%';
     document.getElementById('expense_table_body').innerHTML='';
+    setDedColumnVisible(false);var dOut=document.getElementById('ded_total');if(dOut)dOut.innerText='0.00';
     document.getElementById('form_iou_amount').value=0;
     calculateSoldValue();
     currentIouId=null;
