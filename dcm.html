@@ -227,6 +227,42 @@
   }
   .btn-danger:hover { background: #fee2e2; }
 
+  /* MPO ACTIVE / DEACTIVATED STATUS STYLING */
+  .btn-deactivate {
+    border-color: #b45309;
+    color: #b45309;
+    background: #fff;
+  }
+  .btn-deactivate:hover { background: #fef3c7; }
+
+  .status-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+  .status-badge.active {
+    background: #dcfce7;
+    color: #15803d;
+    border: 1px solid #86efac;
+  }
+  .status-badge.inactive {
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fca5a5;
+  }
+
+  .mpo-row-inactive td {
+    background: #f8fafc !important;
+    color: #94a3b8 !important;
+  }
+  .mpo-row-inactive td strong {
+    color: #94a3b8 !important;
+  }
+
   .kb-hint {
     font-size: 11px;
     color: #64748b;
@@ -939,7 +975,16 @@
     <div class="admin-container">
       <div class="admin-header">
         <h2>MPO MASTER DIRECTORY (KUSHTIA DEPOT)</h2>
-        <span style="font-size: 12px; color: #475569;">TOTAL MPOS: <strong id="totalMpoCount">0</strong></span>
+        <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+          <span style="font-size: 12px; color: #475569;">TOTAL: <strong id="totalMpoCount">0</strong></span>
+          <span style="font-size: 12px; color: #15803d;">ACTIVE: <strong id="activeMpoCount">0</strong></span>
+          <span style="font-size: 12px; color: #b91c1c;">DEACTIVATED: <strong id="inactiveMpoCount">0</strong></span>
+          <select id="mpoStatusFilter" onchange="renderMpoTable()" style="padding: 5px 8px; border: 1px solid #94a3b8; border-radius: 4px; font-size: 12px; font-weight: 700; color: #0f172a; cursor: pointer;">
+            <option value="active" selected>ACTIVE ONLY</option>
+            <option value="all">ALL MPOS</option>
+            <option value="inactive">DEACTIVATED ONLY</option>
+          </select>
+        </div>
       </div>
 
       <!-- Excel Bulk Import Bar -->
@@ -967,17 +1012,20 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th style="width: 120px;">MPO CODE</th>
+            <th style="width: 110px;">MPO CODE</th>
             <th>MPO NAME</th>
             <th>TERRITORY / AREA</th>
-            <th style="width: 150px;">MOBILE</th>
-            <th style="width: 140px; text-align: center;">ACTION</th>
+            <th style="width: 135px;">MOBILE</th>
+            <th style="width: 110px; text-align: center;">STATUS</th>
+            <th style="width: 250px; text-align: center;">ACTION</th>
           </tr>
         </thead>
         <tbody id="mpoTableBody">
-          <tr><td colspan="5" style="text-align: center; color: #64748b;">LOADING MPO LIST FROM FIREBASE...</td></tr>
+          <tr><td colspan="6" style="text-align: center; color: #64748b;">LOADING MPO LIST FROM FIREBASE...</td></tr>
         </tbody>
       </table>
+
+      <div class="list-note" style="margin-top: 10px;">NOTE: JOB SHESH MPO-K DEACTIVATE KORLE SE SHEET-ER MPO CODE/NAME DROPDOWN THEKE BAD JABE (NOTUN ENTRY DEYA JABE NA) - KINTU AGEY SAVE KORA REPORT-ER SAB DATA THIK THAKBE. DOBARO KAJE FIRTE CHAILE [REACTIVATE] CHAPAUN.</div>
     </div>
   </div>
 
@@ -1543,11 +1591,20 @@
   function listenMpoMaster() {
     db.ref(`${BASE_PATH}/mpos`).on('value', snapshot => {
       mpoDirectory = snapshot.val() || {};
-      document.getElementById('totalMpoCount').textContent = Object.keys(mpoDirectory).length;
+      const allKeys = Object.keys(mpoDirectory);
+      const activeCount = allKeys.filter(k => isMpoActive(mpoDirectory[k])).length;
+      document.getElementById('totalMpoCount').textContent = allKeys.length;
+      document.getElementById('activeMpoCount').textContent = activeCount;
+      document.getElementById('inactiveMpoCount').textContent = allKeys.length - activeCount;
       renderMpoTable();
       updateMpoDatalists();
       recheckAllMpoCodesOnSheet();
     });
+  }
+
+  // ACTIVE STATUS HELPER (PURANO MPO RECORD-E "active" FIELD NA THAKLE SETA ACTIVE-i THAKBE)
+  function isMpoActive(m) {
+    return !(m && m.active === false);
   }
 
   function sanitizeFirebaseKey(rawCode) {
@@ -1567,12 +1624,13 @@
 
     const safeKey = sanitizeFirebaseKey(code);
 
-    db.ref(`${BASE_PATH}/mpos/${safeKey}`).set({
-      code,
-      name,
-      territory,
-      mobile
-    }).then(() => {
+    const payload = { code, name, territory, mobile };
+    const existing = mpoDirectory[safeKey];
+    if (existing && !isMpoActive(existing)) {
+      payload.active = false;
+    }
+
+    db.ref(`${BASE_PATH}/mpos/${safeKey}`).set(payload).then(() => {
       document.getElementById('newMpoCode').value = '';
       document.getElementById('newMpoName').value = '';
       document.getElementById('newMpoTerritory').value = '';
@@ -1614,10 +1672,11 @@
       'MPO CODE': (mpoDirectory[k].code || '').toUpperCase(),
       'MPO NAME': (mpoDirectory[k].name || '').toUpperCase(),
       'TERRITORY': (mpoDirectory[k].territory || '').toUpperCase(),
-      'MOBILE': (mpoDirectory[k].mobile || '').toUpperCase()
+      'MOBILE': (mpoDirectory[k].mobile || '').toUpperCase(),
+      'STATUS': isMpoActive(mpoDirectory[k]) ? 'ACTIVE' : 'DEACTIVATED'
     }));
     const ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [{ wch: 14 }, { wch: 28 }, { wch: 22 }, { wch: 16 }];
+    ws['!cols'] = [{ wch: 14 }, { wch: 28 }, { wch: 22 }, { wch: 16 }, { wch: 13 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'KUSHTIA_MPO_DIRECTORY');
     XLSX.writeFile(wb, 'KUSHTIA_DEPOT_MPO_DIRECTORY.xlsx');
@@ -1685,7 +1744,12 @@
 
           if (code && name) {
             const safeKey = sanitizeFirebaseKey(code);
-            updates[safeKey] = { code, name, territory, mobile };
+            const rec = { code, name, territory, mobile };
+            const existing = mpoDirectory[safeKey];
+            if (existing && !isMpoActive(existing)) {
+              rec.active = false;
+            }
+            updates[safeKey] = rec;
             importedCount++;
           }
         });
@@ -1730,25 +1794,72 @@
       .then(() => showToast('MPO REMOVED'));
   }
 
+  // MPO DEACTIVATE / REACTIVATE (JOB SHESH MPO - OLD REPORT DATA THIK THAKBE)
+  function toggleMpoStatus(safeKey) {
+    const mpo = mpoDirectory[safeKey];
+    if (!mpo) return;
+    const currentlyActive = isMpoActive(mpo);
+
+    if (currentlyActive) {
+      if (!confirm(`DEACTIVATE MPO ${mpo.code} (${mpo.name})?\n\nDEACTIVATE KORLE EI MPO SHEET-ER DROPDOWN THEKE BAD JABE -\nKINTU AGEY SAVE KORA REPORT-ER DATA THIK THAKBE.`)) return;
+      db.ref(`${BASE_PATH}/mpos/${safeKey}`).update({ active: false, deactivatedAt: Date.now() })
+        .then(() => showToast(`MPO ${mpo.code} (${mpo.name}) DEACTIVATED - OLD REPORT DATA SAFE`))
+        .catch(err => showToast('ERROR: ' + err.message));
+    } else {
+      if (!confirm(`REACTIVATE MPO ${mpo.code} (${mpo.name})?`)) return;
+      db.ref(`${BASE_PATH}/mpos/${safeKey}`).update({ active: true, reactivatedAt: Date.now() })
+        .then(() => showToast(`MPO ${mpo.code} (${mpo.name}) REACTIVATED`))
+        .catch(err => showToast('ERROR: ' + err.message));
+    }
+  }
+
   function renderMpoTable() {
     const tbody = document.getElementById('mpoTableBody');
-    const keys = Object.keys(mpoDirectory).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const filterEl = document.getElementById('mpoStatusFilter');
+    const filter = filterEl ? filterEl.value : 'active';
+
+    // ACTIVE MPO GULO AGE, DEACTIVATED GULO PICHONE (CODE ONUJAYI SORTED)
+    const allKeys = Object.keys(mpoDirectory).sort((a, b) => {
+      const aInact = isMpoActive(mpoDirectory[a]) ? 0 : 1;
+      const bInact = isMpoActive(mpoDirectory[b]) ? 0 : 1;
+      if (aInact !== bInact) return aInact - bInact;
+      return a.localeCompare(b, undefined, { numeric: true });
+    });
+
+    const keys = allKeys.filter(k => {
+      if (filter === 'active') return isMpoActive(mpoDirectory[k]);
+      if (filter === 'inactive') return !isMpoActive(mpoDirectory[k]);
+      return true;
+    });
 
     if (keys.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #64748b;">NO MPOS ADDED YET. ADD MANUALLY OR IMPORT EXCEL ABOVE.</td></tr>';
+      const msg = (filter === 'inactive')
+        ? 'NO DEACTIVATED MPOS.'
+        : 'NO MPOS ADDED YET. ADD MANUALLY OR IMPORT EXCEL ABOVE.';
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #64748b;">${msg}</td></tr>`;
       return;
     }
 
     tbody.innerHTML = keys.map(key => {
       const m = mpoDirectory[key];
+      const active = isMpoActive(m);
+      const rowCls = active ? '' : ' class="mpo-row-inactive"';
+      const badge = active
+        ? '<span class="status-badge active">ACTIVE</span>'
+        : '<span class="status-badge inactive">DEACTIVATED</span>';
+      const statusBtn = active
+        ? `<button class="btn btn-deactivate" style="padding: 3px 8px; font-size: 11px;" title="JOB SHESH - DEACTIVATE KORUN" onclick="toggleMpoStatus('${key}')">DEACTIVATE</button>`
+        : `<button class="btn btn-success" style="padding: 3px 8px; font-size: 11px;" title="DOBARO ACTIVE KORUN" onclick="toggleMpoStatus('${key}')">REACTIVATE</button>`;
       return `
-        <tr>
+        <tr${rowCls}>
           <td><strong>${(m.code || '').toUpperCase()}</strong></td>
           <td>${(m.name || '').toUpperCase()}</td>
           <td>${(m.territory || '-').toUpperCase()}</td>
           <td>${(m.mobile || '-').toUpperCase()}</td>
-          <td style="text-align: center;">
+          <td style="text-align: center;">${badge}</td>
+          <td style="text-align: center; white-space: nowrap;">
             <button class="btn" style="padding: 3px 8px; font-size: 11px;" onclick="editMpoMaster('${key}')">EDIT</button>
+            ${statusBtn}
             <button class="btn btn-danger" style="padding: 3px 8px; font-size: 11px;" onclick="deleteMpoMaster('${key}')">DEL</button>
           </td>
         </tr>
@@ -1764,6 +1875,7 @@
     let nameOptions = '';
 
     Object.values(mpoDirectory).forEach(m => {
+      if (!isMpoActive(m)) return;
       const c = (m.code || '').toUpperCase();
       const n = (m.name || '').toUpperCase();
       const t = (m.territory || '').toUpperCase();
@@ -1792,6 +1904,9 @@
 
     if (found) {
       nameEl.value = String(found.name || '').toUpperCase();
+      if (!isMpoActive(found)) {
+        showToast(`WARNING: MPO ${clean} DEACTIVATED - MPO MANAGEMENT THEKE REACTIVATE KORUN`);
+      }
     }
   }
 
@@ -1803,6 +1918,9 @@
     const found = Object.values(mpoDirectory).find(m => String(m.name || '').trim().toUpperCase() === clean);
     if (found) {
       codeEl.value = String(found.code || '').toUpperCase();
+      if (!isMpoActive(found)) {
+        showToast(`WARNING: MPO ${clean} DEACTIVATED - MPO MANAGEMENT THEKE REACTIVATE KORUN`);
+      }
     }
   }
 
