@@ -113,6 +113,17 @@
         .animate-in-d4{animation-delay:.2s}
         .animate-in-d5{animation-delay:.25s}
         .animate-in-d6{animation-delay:.3s}
+        .typing-badge{display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:2px 8px;border-radius:12px;font-size:10px;font-weight:700;line-height:16px;white-space:nowrap}
+        .typing-mine{background:#e3f2fd;color:#0d6efd;border:1px solid #90caf9}
+        .typing-other{background:#fff3e0;color:#e65100;border:1px solid #ffb74d;animation:typingPulse 1.2s infinite}
+        .typing-dot{display:inline-block;width:4px;height:4px;border-radius:50%;background:currentColor;margin-left:1px;animation:typingBlink 1s infinite}
+        .typing-dot:nth-of-type(2){animation-delay:.2s}
+        .typing-dot:nth-of-type(3){animation-delay:.4s}
+        @keyframes typingBlink{0%,100%{opacity:.15}50%{opacity:1}}
+        @keyframes typingPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,152,0,.4)}50%{box-shadow:0 0 0 4px rgba(255,152,0,.08)}}
+        .iou-row-locked{cursor:not-allowed;opacity:.9}
+        .iou-row-locked td{background:#fff8ec!important}
+        .iou-typing-banner{background:#fff3e0;border:1px solid #ffb74d;color:#e65100;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:6px}
     </style>
 </head>
 <body>
@@ -271,6 +282,7 @@
         <div class="tab-pane fade" id="entryTab" role="tabpanel">
             <div class="bill-form-container no-print">
                 <div class="text-center mb-2"><h3>MONICO PHARMA LTD</h3><h5>Delivery Expense Bill</h5></div>
+                <div id="iou_typing_banner" class="iou-typing-banner hidden"></div>
                 <input type="hidden" id="form_iou_amount" value="0">
                 <input type="hidden" id="edit_bill_year"><input type="hidden" id="edit_bill_month"><input type="hidden" id="edit_bill_daName">
                 <div class="row mb-2"><div class="col-4"><label class="fw-bold">Name Of DA:</label><input type="text" id="form_da_name" class="form-control form-control-sm" readonly></div><div class="col-4"><label class="fw-bold">Designation:</label><input type="text" value="Delivery Assistant" class="form-control form-control-sm" readonly></div><div class="col-4"><label class="fw-bold">Depot:</label><input type="text" id="form_depot" class="form-control form-control-sm" readonly></div></div>
@@ -327,6 +339,8 @@ let iouListGlobal={};
 let currentIouId=null,originalIouId=null,originalIouYear=null,originalIouMonth=null,originalIouDaName=null;
 let profilePhotoBase64=null;
 let globalFilterMonth='',iouGlobalListenerRef=null;
+let iouTypingLocks={},myLockMeta=null,typingHeartbeatTimer=null,typingListenerTimer=null;
+const TYPING_STALE_MS=150000,TYPING_HEARTBEAT_MS=40000;
 let lookedUpUser=null,lookupTimeout=null;
 
 function sanitizeKey(s){return String(s||'').replace(/[.#$\[\]\/]/g,'_');}
@@ -520,6 +534,79 @@ function loadIOUListGlobal(callback){
     });
 }
 
+// ========== IOU TYPING LOCK ("Bill Typing" indicator) ==========
+var currentIouMeta=null;
+function setIouMetaFromList(iouId){var o=iouListGlobal[iouId];if(o&&o._year&&o._month&&o._daName){currentIouMeta={id:iouId,year:o._year,month:o._month,da:o._daName};}else{currentIouMeta=null;}}
+function iouTypingRefFor(meta){if(!meta||!meta.id||!meta.year||!meta.month||!meta.da)return null;return database.ref('IOU_Typing/'+meta.year+'/'+meta.month+'/'+sanitizeKey(meta.da)+'/'+meta.id);}
+function getTypingLockInfo(iouId){
+    var t=iouTypingLocks[iouId];
+    if(!t)return null;
+    var at=t.at||0;
+    if(!at||(Date.now()-at)>TYPING_STALE_MS)return null;
+    return {mine:!!(currentUser&&t.uid===currentUser.id),uid:t.uid||'',name:t.name||'Someone else'};
+}
+function getTypingBadgeHtml(iouId){
+    var lock=getTypingLockInfo(iouId);
+    if(!lock)return '';
+    var who=lock.mine?'You are Typing':'Bill Typing — '+escHtml(lock.name);
+    return '<div class="typing-badge '+(lock.mine?'typing-mine':'typing-other')+'"><i class="bi bi-pencil-fill"></i> '+who+'<span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></div>';
+}
+function acquireIouTypingLock(){
+    if(!currentUser||!currentIouMeta)return;
+    var ref=iouTypingRefFor(currentIouMeta);
+    if(!ref)return;
+    var meta=currentIouMeta;
+    myLockMeta=currentIouMeta;
+    var uid=currentUser.id,nm=currentUser.name,dp=currentUser.depot||'';
+    ref.transaction(function(cur){
+        if(cur&&cur.uid&&cur.uid!==uid&&(Date.now()-(cur.at||0))<=TYPING_STALE_MS){return;}
+        return {uid:uid,name:nm,depot:dp,at:firebase.database.ServerValue.TIMESTAMP};
+    },function(err,committed){
+        if(committed){ref.onDisconnect().remove();}
+        else if(myLockMeta===meta){myLockMeta=null;console.warn('IOU typing lock is held by another user.');}
+        updateIouTypingBanner();
+    });
+    updateIouTypingBanner();
+}
+function refreshIouTypingLock(){
+    if(!currentUser||!myLockMeta)return;
+    var existing=iouTypingLocks[myLockMeta.id];
+    if(existing&&existing.uid&&existing.uid!==currentUser.id&&(Date.now()-(existing.at||0))<=TYPING_STALE_MS){myLockMeta=null;updateIouTypingBanner();return;}
+    var ref=iouTypingRefFor(myLockMeta);
+    if(!ref)return;
+    ref.set({uid:currentUser.id,name:currentUser.name,depot:currentUser.depot||'',at:firebase.database.ServerValue.TIMESTAMP});
+    ref.onDisconnect().remove();
+}
+function releaseIouTypingLock(){
+    if(!myLockMeta)return;
+    var meta=myLockMeta;myLockMeta=null;
+    var ref=iouTypingRefFor(meta);
+    if(ref){ref.transaction(function(cur){if(cur&&currentUser&&cur.uid!==currentUser.id){return;}return null;});}
+    updateIouTypingBanner();
+}
+function setupIouTypingListener(){
+    database.ref('IOU_Typing').on('value',function(snap){
+        iouTypingLocks=collectIOUs(snap,null,null);
+        clearTimeout(typingListenerTimer);
+        typingListenerTimer=setTimeout(function(){if(currentUser)renderMyActiveIOUs();},300);
+    });
+}
+function startIouTypingHeartbeat(){
+    if(typingHeartbeatTimer)return;
+    typingHeartbeatTimer=setInterval(function(){
+        if(!currentUser||!myLockMeta)return;
+        var tab=document.getElementById('entryTab');
+        if(tab&&!tab.classList.contains('active'))return;
+        refreshIouTypingLock();
+    },TYPING_HEARTBEAT_MS);
+}
+function updateIouTypingBanner(){
+    var b=document.getElementById('iou_typing_banner');
+    if(!b)return;
+    if(myLockMeta&&currentUser){b.classList.remove('hidden');b.innerHTML='<i class="bi bi-lock-fill"></i> <b>Bill Typing:</b> You are entering a bill for this IOU. Others now see it as <b>&quot;'+escHtml(currentUser.name)+' — Bill Typing&quot;</b> and cannot enter it until you Submit or Clear.';}
+    else{b.classList.add('hidden');b.innerHTML='';}
+}
+
 // ========== INPUT TOGGLE ========== 
 function toggleRowInputs(sel){
     var row=sel.closest('tr'),mode=sel.value,isDA=(mode==='Daily Allowance');
@@ -543,13 +630,14 @@ document.getElementById('q_mode').addEventListener('change',function(){
 
 // ========== AUTO SAVE ========== 
 let autoSaveTimeout;var AUTO_SAVE_KEY='bill_draft_data';
-function triggerAutoSave(){if(editingBillId)return;clearTimeout(autoSaveTimeout);var s=document.getElementById('auto_save_status');s.innerText="Typing...";s.className='text-muted align-self-center me-auto';autoSaveTimeout=setTimeout(function(){saveLocalDraft();s.innerText="Draft Saved";s.className='text-success align-self-center me-auto';},800);}
-function saveLocalDraft(){var d={depDate:document.getElementById('form_dep_date').value,retDate:document.getElementById('form_ret_date').value,submitDate:document.getElementById('form_submit_date').value,route:document.getElementById('form_route').value,mpo:document.getElementById('form_mpo').value,summary:document.getElementById('form_summary').value,invoiceVal:document.getElementById('form_invoice_val').value,returnVal:document.getElementById('form_return_val').value,invoiceQty:document.getElementById('form_invoice_qty').value,bundleQty:document.getElementById('form_bundle_qty').value,iouId:currentIouId,iouAmount:document.getElementById('form_iou_amount').value,remarks:document.getElementById('form_remarks').value,expenses:[]};document.querySelectorAll('#expense_table_body tr').forEach(function(r){d.expenses.push({date:r.querySelector('.exp-date').value,from:r.querySelector('.exp-from').value,to:r.querySelector('.exp-to').value,mode:r.querySelector('.exp-mode').value,amount:r.querySelector('.exp-amount').value,da:r.querySelector('.exp-da').value});});localStorage.setItem(AUTO_SAVE_KEY,JSON.stringify(d));}
-function loadLocalDraft(){var sd=localStorage.getItem(AUTO_SAVE_KEY);if(!sd)return;try{var d=JSON.parse(sd);document.getElementById('form_dep_date').value=d.depDate||'';document.getElementById('form_ret_date').value=d.retDate||'';document.getElementById('form_submit_date').value=d.submitDate||'';document.getElementById('form_route').value=d.route||'';document.getElementById('form_mpo').value=d.mpo||'';document.getElementById('form_summary').value=d.summary||'';document.getElementById('form_invoice_val').value=d.invoiceVal||'';document.getElementById('form_return_val').value=d.returnVal||0;document.getElementById('form_invoice_qty').value=d.invoiceQty||'';document.getElementById('form_bundle_qty').value=d.bundleQty||'';document.getElementById('form_iou_amount').value=d.iouAmount||0;document.getElementById('form_remarks').value=d.remarks||'';currentIouId=d.iouId||null;calculateSoldValue();var tb=document.getElementById('expense_table_body');tb.innerHTML='';if(d.expenses&&d.expenses.length>0){d.expenses.forEach(function(exp){addExpenseRowWithData(exp);});}calculateGrandTotal();document.getElementById('auto_save_status').innerText="Draft Restored";document.getElementById('auto_save_status').className='text-success align-self-center me-auto';}catch(e){console.error(e);}}
+function triggerAutoSave(){if(editingBillId)return;clearTimeout(autoSaveTimeout);var s=document.getElementById('auto_save_status');s.innerText="Typing...";s.className='text-muted align-self-center me-auto';autoSaveTimeout=setTimeout(function(){saveLocalDraft();refreshIouTypingLock();s.innerText="Draft Saved";s.className='text-success align-self-center me-auto';},800);}
+function saveLocalDraft(){var d={depDate:document.getElementById('form_dep_date').value,retDate:document.getElementById('form_ret_date').value,submitDate:document.getElementById('form_submit_date').value,route:document.getElementById('form_route').value,mpo:document.getElementById('form_mpo').value,summary:document.getElementById('form_summary').value,invoiceVal:document.getElementById('form_invoice_val').value,returnVal:document.getElementById('form_return_val').value,invoiceQty:document.getElementById('form_invoice_qty').value,bundleQty:document.getElementById('form_bundle_qty').value,iouId:currentIouId,iouAmount:document.getElementById('form_iou_amount').value,remarks:document.getElementById('form_remarks').value,iouYear:(currentIouMeta?currentIouMeta.year:''),iouMonth:(currentIouMeta?currentIouMeta.month:''),iouDaName:(currentIouMeta?currentIouMeta.da:''),expenses:[]};document.querySelectorAll('#expense_table_body tr').forEach(function(r){d.expenses.push({date:r.querySelector('.exp-date').value,from:r.querySelector('.exp-from').value,to:r.querySelector('.exp-to').value,mode:r.querySelector('.exp-mode').value,amount:r.querySelector('.exp-amount').value,da:r.querySelector('.exp-da').value});});localStorage.setItem(AUTO_SAVE_KEY,JSON.stringify(d));}
+function loadLocalDraft(){var sd=localStorage.getItem(AUTO_SAVE_KEY);if(!sd)return;try{var d=JSON.parse(sd);document.getElementById('form_dep_date').value=d.depDate||'';document.getElementById('form_ret_date').value=d.retDate||'';document.getElementById('form_submit_date').value=d.submitDate||'';document.getElementById('form_route').value=d.route||'';document.getElementById('form_mpo').value=d.mpo||'';document.getElementById('form_summary').value=d.summary||'';document.getElementById('form_invoice_val').value=d.invoiceVal||'';document.getElementById('form_return_val').value=d.returnVal||0;document.getElementById('form_invoice_qty').value=d.invoiceQty||'';document.getElementById('form_bundle_qty').value=d.bundleQty||'';document.getElementById('form_iou_amount').value=d.iouAmount||0;document.getElementById('form_remarks').value=d.remarks||'';currentIouId=d.iouId||null;if(currentIouId&&d.iouYear&&d.iouMonth&&d.iouDaName){currentIouMeta={id:currentIouId,year:d.iouYear,month:d.iouMonth,da:d.iouDaName};acquireIouTypingLock();}calculateSoldValue();var tb=document.getElementById('expense_table_body');tb.innerHTML='';if(d.expenses&&d.expenses.length>0){d.expenses.forEach(function(exp){addExpenseRowWithData(exp);});}calculateGrandTotal();document.getElementById('auto_save_status').innerText="Draft Restored";document.getElementById('auto_save_status').className='text-success align-self-center me-auto';}catch(e){console.error(e);}}
 
 
 // ========== LOGOUT ========== 
 function logout(){
+    releaseIouTypingLock();
     if(currentUser)database.ref('OnlineUsers/'+currentUser.id).remove();
     localStorage.removeItem('auth_user');
     currentUser=null;
@@ -621,13 +709,15 @@ function showDashboard(){
     if(currentUser.photoUrl)dp.src=currentUser.photoUrl;
     else{var ini=currentUser.name.split(' ').map(function(w){return w[0]}).join('').substring(0,2).toUpperCase();dp.src='https://ui-avatars.com/api/?name='+encodeURIComponent(currentUser.name)+'&background=0d6efd&color=fff&size=140&bold=true';}
     
-    setupPresence();listenForOnlineUsers();
+    setupPresence();listenForOnlineUsers();setupIouTypingListener();startIouTypingHeartbeat();
     prepareBillEntryForm();setGlobalMonth(getCurrentMonth());
 }
 
-function loadUserDashboardData(){
+function renderMyActiveIOUs(){
+    if(!currentUser)return;
     var myName=currentUser.name;
     var ab=document.getElementById('user_active_iou_list');
+    if(!ab)return;
     var abCount=0;
     ab.innerHTML='';
     var totalIouCount=0;
@@ -645,7 +735,12 @@ function loadUserDashboardData(){
         if(d.status!=='used'){
             abCount++;
             var daysBadge='';if(d.date){var diff=Math.ceil(Math.abs(new Date()-new Date(d.date))/(864e5));var dc=diff>3?'bg-danger':diff>1?'bg-warning':'bg-success';daysBadge='<span class="badge '+dc+' ms-1">'+diff+'d</span>';};
-            ab.innerHTML+='<tr class="clickable-row" onclick="fillBillFromIOU(\''+id+'\')"><td>'+formatDate(d.date)+daysBadge+'</td><td><small class="badge bg-info text-dark">'+escHtml(type)+'</small></td><td>'+escHtml(d.territory)+'</td><td class="text-end fw-bold text-danger">'+d.taka+'</td><td><i class="bi bi-arrow-right-circle text-primary"></i></td></tr>';
+            var lock=getTypingLockInfo(id);
+            var typingBadgeHtml='';
+            var actIcon='<i class="bi bi-arrow-right-circle text-primary"></i>';
+            var rowCls='clickable-row';
+            if(lock){typingBadgeHtml=getTypingBadgeHtml(id);if(lock.mine){actIcon='<i class="bi bi-pencil-fill text-primary"></i>';}else{actIcon='<i class="bi bi-lock-fill text-warning"></i>';rowCls='iou-row-locked';}}
+            ab.innerHTML+='<tr class="'+rowCls+'" onclick="fillBillFromIOU(\''+id+'\')"><td>'+formatDate(d.date)+daysBadge+'</td><td><small class="badge bg-info text-dark">'+escHtml(type)+'</small></td><td>'+escHtml(d.territory)+typingBadgeHtml+'</td><td class="text-end fw-bold text-danger">'+d.taka+'</td><td>'+actIcon+'</td></tr>';
         }
     });
     
@@ -654,6 +749,11 @@ function loadUserDashboardData(){
     
     var iouEl = document.getElementById('user_stat_total_iou');
     if(iouEl) iouEl.innerText = totalIouCount;
+}
+
+function loadUserDashboardData(){
+    renderMyActiveIOUs();
+    var myName=currentUser.name;
     
     database.ref('Bills').once('value',function(snap){
         var allBills=collectBills(snap,null,null);
@@ -676,7 +776,35 @@ function loadUserDashboardData(){
     });
 }
 
-function fillBillFromIOU(iouId){var iou=iouListGlobal[iouId];if(!iou){alert("Not found");return;}if(isNoBillIOU(iou.type)){alert("No bill required for "+iou.type);return;}currentIouId=iouId;originalIouId=iouId;originalIouYear=iou._year;originalIouMonth=iou._month;originalIouDaName=iou._daName;document.getElementById('form_iou_amount').value=iou.taka;document.getElementById('form_dep_date').value=iou.date;document.getElementById('form_ret_date').value=iou.date;document.getElementById('form_submit_date').value=iou.date;document.getElementById('form_route').value=iou.territory||'';document.getElementById('form_mpo').value=iou.mpo||'';document.getElementById('form_summary').value=iou.summary||'';document.getElementById('form_invoice_val').value=iou.soldVal||iou.sales||0;document.getElementById('form_return_val').value=iou.returnVal||0;document.getElementById('form_invoice_qty').value=iou.qty||0;document.getElementById('form_bundle_qty').value=iou.bundleQty||0;calculateSoldValue();document.getElementById('expense_table_body').innerHTML='';triggerAutoSave();var entryTab=new bootstrap.Tab(document.getElementById('entry-tab'));entryTab.show();alert("Form filled! Add expense rows.");}
+function fillBillFromIOU(iouId){
+    var iou=iouListGlobal[iouId];if(!iou){alert("Not found");return;}
+    if(isNoBillIOU(iou.type)){alert("No bill required for "+iou.type);return;}
+    var lock=getTypingLockInfo(iouId);
+    if(lock&&!lock.mine){
+        alert("⚠ BILL TYPING — "+lock.name+" is already entering a bill for this IOU ("+escHtml(iou.territory||'')+", "+(iou.taka||0)+" Tk).\nPlease wait until they submit. Do not enter this IOU again.\n\n(এই IOU-তে এখন  "+lock.name+" বিল টাইপ করছেন — বিল Submit না হওয়া পর্যন্ত অন্য কেউ এই IOU-তে বিল entry করবেন না৥)");
+        return;
+    }
+    if(myLockMeta&&myLockMeta.id!==iouId)releaseIouTypingLock();
+    currentIouId=iouId;originalIouId=iouId;originalIouYear=iou._year;originalIouMonth=iou._month;originalIouDaName=iou._daName;
+    setIouMetaFromList(iouId);
+    document.getElementById('form_iou_amount').value=iou.taka;
+    document.getElementById('form_dep_date').value=iou.date;
+    document.getElementById('form_ret_date').value=iou.date;
+    document.getElementById('form_submit_date').value=iou.date;
+    document.getElementById('form_route').value=iou.territory||'';
+    document.getElementById('form_mpo').value=iou.mpo||'';
+    document.getElementById('form_summary').value=iou.summary||'';
+    document.getElementById('form_invoice_val').value=iou.soldVal||iou.sales||0;
+    document.getElementById('form_return_val').value=iou.returnVal||0;
+    document.getElementById('form_invoice_qty').value=iou.qty||0;
+    document.getElementById('form_bundle_qty').value=iou.bundleQty||0;
+    calculateSoldValue();
+    document.getElementById('expense_table_body').innerHTML='';
+    acquireIouTypingLock();
+    triggerAutoSave();
+    var entryTab=new bootstrap.Tab(document.getElementById('entry-tab'));entryTab.show();
+    alert("Form filled! Add expense rows.\nThis IOU is now marked \"Bill Typing\" for everyone — others cannot enter it until you Submit or Clear.");
+}
 
 // ========== BILL ENTRY ========== 
 function calculateSoldValue(){var inv=parseFloat(document.getElementById('form_invoice_val').value)||0,ret=parseFloat(document.getElementById('form_return_val').value)||0;document.getElementById('form_sold_val').value=inv-ret;updateEntryFormCostPercent();}
@@ -725,6 +853,7 @@ function editBill(billId,year,month,daName){
         clearLocalDraft();editingBillId=billId;editingBillYear=year;editingBillMonth=month;editingBillDaName=daName;
         originalIouId=bill.iouId||null;currentIouId=bill.iouId||null;
         if(currentIouId&&iouListGlobal[currentIouId]){var ciou=iouListGlobal[currentIouId];originalIouYear=ciou._year;originalIouMonth=ciou._month;originalIouDaName=ciou._daName;}
+        if(currentIouId){setIouMetaFromList(currentIouId);acquireIouTypingLock();}
         document.getElementById('form_da_name').value=bill.daName;document.getElementById('form_depot').value=bill.depot;
         document.getElementById('form_dep_date').value=bill.depDate;document.getElementById('form_ret_date').value=bill.retDate;
         document.getElementById('form_submit_date').value=bill.submitDate||bill.depDate;
@@ -753,7 +882,7 @@ function deleteBill(billId,year,month,daName){
         }).catch(function(e){alert(e.message);});
     });
 }
-function cancelEdit(){editingBillId=null;editingBillYear=null;editingBillMonth=null;editingBillDaName=null;originalIouId=null;originalIouYear=null;originalIouMonth=null;originalIouDaName=null;document.getElementById('main_submit_btn').innerText="Submit Bill";document.getElementById('main_submit_btn').className='btn btn-success btn-sm';document.getElementById('cancel_edit_btn').classList.add('hidden');clearLocalDraft();prepareBillEntryForm();var historyTab=new bootstrap.Tab(document.getElementById('history-tab'));historyTab.show();}
+function cancelEdit(){releaseIouTypingLock();currentIouMeta=null;editingBillId=null;editingBillYear=null;editingBillMonth=null;editingBillDaName=null;originalIouId=null;originalIouYear=null;originalIouMonth=null;originalIouDaName=null;document.getElementById('main_submit_btn').innerText="Submit Bill";document.getElementById('main_submit_btn').className='btn btn-success btn-sm';document.getElementById('cancel_edit_btn').classList.add('hidden');clearLocalDraft();prepareBillEntryForm();var historyTab=new bootstrap.Tab(document.getElementById('history-tab'));historyTab.show();}
 
 function loadBills(){
     var tableBody=document.getElementById('bill_table_body'),tableFoot=document.getElementById('bill_table_foot');
@@ -885,6 +1014,8 @@ function addExpenseRowWithData(exp) {
 }
 
 function clearBillForm() {
+    releaseIouTypingLock();
+    currentIouMeta=null;
     document.getElementById('form_route').value='';
     document.getElementById('form_mpo').value='';
     document.getElementById('form_summary').value='';
